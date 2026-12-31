@@ -10,6 +10,7 @@
 
 #include <map>
 #include <string>
+
 #include <rime/common.h>
 #include <rime/translation.h>
 #include <rime/translator.h>
@@ -22,7 +23,7 @@ class TrivialTranslator : public Translator {
  public:
   TrivialTranslator(const Ticket& ticket);
 
-  virtual an<Translation> Query(const string& input, const Segment& segment);
+  an<Translation> Query(const string& input, const Segment& segment) override;
 
  private:
   string Translate(const string& input);

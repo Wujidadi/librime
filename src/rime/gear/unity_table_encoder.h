@@ -7,8 +7,8 @@
 #ifndef RIME_UNITY_TABLE_ENCODER_H_
 #define RIME_UNITY_TABLE_ENCODER_H_
 
-#include <rime/common.h>
 #include <rime/algo/encoder.h>
+#include <rime/common.h>
 
 namespace rime {
 
@@ -19,20 +19,20 @@ class UserDictionary;
 class UnityTableEncoder : public TableEncoder, public PhraseCollector {
  public:
   UnityTableEncoder(UserDictionary* user_dict);
-  ~UnityTableEncoder();
+  ~UnityTableEncoder() override;
 
   bool Load(const Ticket& ticket);
 
-  void CreateEntry(const string& word,
-                   const string& code_str,
-                   const string& weight_str);
-  bool TranslateWord(const string& word, vector<string>* code);
+  void CreateEntry(std::string_view word,
+                   std::string_view code_str,
+                   std::string_view weight_str) override;
+  bool TranslateWord(std::string_view word, vector<string>* code) override;
 
   size_t LookupPhrases(UserDictEntryIterator* result,
                        const string& input,
                        bool predictive,
                        size_t limit = 0,
-                       string* resume_key = NULL);
+                       string* resume_key = nullptr);
 
   static bool HasPrefix(const string& key);
   static bool AddPrefix(string* key);

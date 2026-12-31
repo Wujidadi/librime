@@ -5,9 +5,11 @@
 // 2012-01-19 GONG Chen <chen.sst@gmail.com>
 //
 #include <cmath>
+
 #include <gtest/gtest.h>
-#include <rime/common.h>
+
 #include <rime/algo/algebra.h>
+#include <rime/common.h>
 
 static const char* kTransliteration =
     "xlit/ABCDEFGHIJKLMNOPQRSTUVWXYZ/abcdefghijklmnopqrstuvwxyz/";
@@ -34,8 +36,8 @@ TEST(RimeAlgebraTest, SpellingManipulation) {
 
 TEST(RimeAlgebraTest, Projection) {
   auto c = rime::New<rime::ConfigList>();
-  for (int i = 0; i < kNumOfInstructions; ++i) {
-    c->Append(rime::New<rime::ConfigValue>(kInstructions[i]));
+  for (auto& kInstruction : kInstructions) {
+    c->Append(rime::New<rime::ConfigValue>(kInstruction));
   }
   rime::Projection p;
   ASSERT_TRUE(p.Load(c));

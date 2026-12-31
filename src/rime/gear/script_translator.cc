@@ -7,26 +7,29 @@
 // 2011-07-10 GONG Chen <chen.sst@gmail.com>
 //
 #include <algorithm>
-#include <stack>
 #include <cmath>
+#include <memory>
+#include <stack>
+
 #include <boost/algorithm/string/join.hpp>
 #include <boost/range/adaptor/reversed.hpp>
+
+#include <rime/algo/syllabifier.h>
+#include <rime/candidate.h>
 #include <rime/common.h>
 #include <rime/composition.h>
-#include <rime/candidate.h>
 #include <rime/config.h>
 #include <rime/context.h>
-#include <rime/engine.h>
-#include <rime/language.h>
-#include <rime/schema.h>
-#include <rime/translation.h>
-#include <rime/algo/syllabifier.h>
 #include <rime/dict/corrector.h>
 #include <rime/dict/dictionary.h>
 #include <rime/dict/user_dictionary.h>
+#include <rime/engine.h>
 #include <rime/gear/poet.h>
 #include <rime/gear/script_translator.h>
 #include <rime/gear/translator_commons.h>
+#include <rime/language.h>
+#include <rime/schema.h>
+#include <rime/translation.h>
 
 // static const char* quote_left = "\xef\xbc\x88";
 // static const char* quote_right = "\xef\xbc\x89";
@@ -47,9 +50,7 @@ struct SyllabifyTask {
   function<void(SyllabifyTask* task, size_t depth)> pop;
 };
 
-static bool syllabify_dfs(SyllabifyTask* task,
-                          size_t depth,
-                          size_t current_pos) {
+bool syllabify_dfs(SyllabifyTask* task, size_t depth, size_t current_pos) {
   if (depth == task->code.size()) {
     return current_pos == task->target_pos;
   }
@@ -93,7 +94,7 @@ class ScriptSyllabifier : public PhraseSyllabifier {
     }
   }
 
-  virtual Spans Syllabify(const Phrase* phrase);
+  Spans Syllabify(const Phrase* phrase) override;
   size_t BuildSyllableGraph(Prism& prism);
   string GetPreeditString(const Phrase& cand) const;
   string GetOriginalSpelling(const Phrase& cand) const;
@@ -125,14 +126,14 @@ class ScriptTranslation : public Translation {
         end_of_input_(end_of_input),
         syllabifier_(
             New<ScriptSyllabifier>(translator, corrector, input, start)),
-        enable_correction_(corrector),
         max_sentences_(max_sentences),
-        sentence_cutoff_threshold_(sentence_cutoff_threshold) {
+        sentence_cutoff_threshold_(sentence_cutoff_threshold),
+        enable_correction_(corrector) {
     set_exhausted(true);
   }
   bool Evaluate(Dictionary* dict, UserDictionary* user_dict);
-  virtual bool Next();
-  virtual an<Candidate> Peek();
+  bool Next() override;
+  an<Candidate> Peek() override;
 
  protected:
   bool CheckEmpty();
@@ -196,9 +197,9 @@ ScriptTranslator::ScriptTranslator(const Ticket& ticket)
       enable_word_completion_ = enable_completion_;
     }
     config->GetInt(name_space_ + "/max_homophones", &max_homophones_);
-    poet_.reset(new Poet(language(), config));
+    poet_ = std::make_unique<Poet>(language(), config);
     if (an<ConfigList> rules = config->GetList(name_space_ + "/canonicalize")) {
-      the<Projection> canonicalizer(new Projection());
+      the<Projection> canonicalizer = std::make_unique<Projection>();
       if (canonicalizer->Load(rules)) {
         canonicalizer_ = std::move(canonicalizer);
       }
@@ -230,8 +231,9 @@ an<Translation> ScriptTranslator::Query(const string& input,
   auto result = New<ScriptTranslation>(
       this, corrector_.get(), poet_.get(), input, segment.start, end_of_input,
       max_sentences_, sentence_cutoff_threshold_);
-  if (!result || !result->Evaluate(
-                     dict_.get(), enable_user_dict ? user_dict_.get() : NULL)) {
+  if (!result ||
+      !result->Evaluate(dict_.get(),
+                        enable_user_dict ? user_dict_.get() : nullptr)) {
     return nullptr;
   }
   auto deduped = New<DistinctTranslation>(result);
@@ -362,9 +364,9 @@ Spans ScriptSyllabifier::Syllabify(const Phrase* phrase) {
   vertices.push_back(start_);
   SyllabifyTask task{
       phrase->code(), syllable_graph_, phrase->end() - start_,
-      [&](SyllabifyTask* task, size_t depth, size_t current_pos,
+      [&](SyllabifyTask* /*task*/, size_t /*depth*/, size_t /*current_pos*/,
           size_t next_pos) { vertices.push_back(start_ + next_pos); },
-      [&](SyllabifyTask* task, size_t depth) { vertices.pop_back(); }};
+      [&](SyllabifyTask* /*task*/, size_t /*depth*/) { vertices.pop_back(); }};
   if (syllabify_dfs(&task, 0, phrase->start() - start_)) {
     result.set_vertices(std::move(vertices));
   }
@@ -403,7 +405,9 @@ bool ScriptSyllabifier::IsCorrection(const Code& code,
         path_attributes.push_back(false);
       },
       // pop
-      [&](SyllabifyTask* task, size_t depth) { path_attributes.pop_back(); }};
+      [&](SyllabifyTask* /*task*/, size_t /*depth*/) {
+        path_attributes.pop_back();
+      }};
 
   if (syllabify_dfs(&task, 0, 0)) {
     for (bool is_correction : path_attributes) {
@@ -419,18 +423,18 @@ string ScriptSyllabifier::GetPreeditString(const Phrase& cand) const {
   std::stack<size_t> lengths;
   string output;
   SyllabifyTask task{cand.matching_code(), syllable_graph_, cand.end() - start_,
-                     [&](SyllabifyTask* task, size_t depth, size_t current_pos,
-                         size_t next_pos) {
+                     [&](SyllabifyTask* /*task*/, size_t depth,
+                         size_t current_pos, size_t next_pos) {
                        size_t len = output.length();
                        if (depth > 0 && len > 0 &&
                            delimiters.find(output[len - 1]) == string::npos) {
                          output += delimiters.at(0);
                        }
-                       output +=
-                           input_.substr(current_pos, next_pos - current_pos);
+                       output.append(input_, current_pos,
+                                     next_pos - current_pos);
                        lengths.push(len);
                      },
-                     [&](SyllabifyTask* task, size_t depth) {
+                     [&](SyllabifyTask* /*task*/, size_t /*depth*/) {
                        output.resize(lengths.top());
                        lengths.pop();
                      }};
@@ -692,7 +696,7 @@ void ScriptTranslation::EnrollEntries(
   if (query_result) {
     for (auto& y : *query_result) {
       DictEntryList& homophones = entries_by_end_pos[y.first];
-      while (homophones.size() < translator_->max_homophones() &&
+      while (homophones.size() < (size_t)translator_->max_homophones() &&
              !y.second.exhausted()) {
         homophones.push_back(y.second.Peek());
         if (!y.second.Next())

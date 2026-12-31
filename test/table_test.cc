@@ -5,28 +5,41 @@
 // 2011-07-03 GONG Chen <chen.sst@gmail.com>
 //
 #include <gtest/gtest.h>
+
+#include <initializer_list>
+#include <memory>
+
 #include <rime/algo/syllabifier.h>
 #include <rime/dict/table.h>
 
+namespace {
+
+void AddEntry(rime::Vocabulary* voc,
+              std::initializer_list<rime::SyllableId> code,
+              const char* text,
+              double weight = 1.0) {
+  ASSERT_TRUE(voc->AddEntry(text, code.begin(), code.size(), weight));
+}
+
+}  // namespace
+
 class RimeTableTest : public ::testing::Test {
  public:
-  virtual void SetUp() {
+  void SetUp() override {
     if (!table_) {
-      table_.reset(new rime::Table(rime::path{"table_test.bin"}));
+      table_ = std::make_unique<rime::Table>(rime::path{"table_test.bin"});
       table_->Remove();
       rime::Syllabary syll;
       rime::Vocabulary voc;
       PrepareSampleVocabulary(syll, voc);
-      ASSERT_TRUE(table_->Build(syll, voc, total_num_entries));
+      ASSERT_TRUE(table_->Build(syll, voc, voc.entries.size()));
       ASSERT_TRUE(table_->Save());
     }
     table_->Load();
   }
-  virtual void TearDown() { table_->Close(); }
+  void TearDown() override { table_->Close(); }
 
  protected:
-  static const int total_num_entries = 8;
-
   static void PrepareSampleVocabulary(rime::Syllabary& syll,
                                       rime::Vocabulary& voc);
   static rime::string Text(const rime::TableAccessor& a) {
@@ -37,65 +50,103 @@ class RimeTableTest : public ::testing::Test {
 
 rime::the<rime::Table> RimeTableTest::table_;
 
+#if !defined(_WIN32) || !defined(RIME_IMPORTS)
+class InspectableTable : public rime::Table {
+ public:
+  using Table::Table;
+  bool has_builder() const { return bool(string_table_builder_); }
+};
+#endif
+
+TEST(TableBuilder, RejectsMalformedVocabulary) {
+  rime::Syllabary syllabary{"0"};
+  rime::Table table(rime::path{"table_malformed.bin"});
+  table.Remove();
+
+  auto make_vocabulary = [] {
+    rime::Vocabulary voc;
+    voc.text = "ab";
+    voc.codes = {0};
+    rime::Vocabulary::Entry entry;
+    entry.text_length = 1;
+    entry.code_length = 1;
+    entry.weight = 1.0;
+    voc.entries.push_back(entry);
+    return voc;
+  };
+
+  auto voc = make_vocabulary();
+  voc.entries[0].text_offset = 2;  // past the text blob
+  EXPECT_FALSE(table.Build(syllabary, voc, 1));
+
+  voc = make_vocabulary();
+  voc.entries[0].code_offset = 1;  // past the code blob
+  EXPECT_FALSE(table.Build(syllabary, voc, 1));
+
+  voc = make_vocabulary();
+  voc.entries[0].code_length = 0;  // empty code
+  EXPECT_FALSE(table.Build(syllabary, voc, 1));
+
+  table.Remove();
+}
+
 void RimeTableTest::PrepareSampleVocabulary(rime::Syllabary& syll,
                                             rime::Vocabulary& voc) {
-  auto d = rime::New<rime::ShortDictEntry>();
   syll.insert("0");
   // no entries for '0', however
   syll.insert("1");
-  d->code.push_back(1);
-  d->text = "yi";
-  d->weight = 1.0;
-  voc[1].entries.push_back(d);
-  d = rime::New<rime::ShortDictEntry>(*d);
   syll.insert("2");
-  d->code.back() = 2;
-  d->text = "er";
-  voc[2].entries.push_back(d);
-  d = rime::New<rime::ShortDictEntry>(*d);
-  d->text = "liang";
-  voc[2].entries.push_back(d);
-  d = rime::New<rime::ShortDictEntry>(*d);
-  d->text = "lia";
-  voc[2].entries.push_back(d);
-  d = rime::New<rime::ShortDictEntry>(*d);
   syll.insert("3");
-  d->code.back() = 3;
-  d->text = "san";
-  voc[3].entries.push_back(d);
-  d = rime::New<rime::ShortDictEntry>(*d);
-  d->text = "sa";
-  voc[3].entries.push_back(d);
-  d = rime::New<rime::ShortDictEntry>(*d);
   syll.insert("4");
-  auto lv2 = rime::New<rime::Vocabulary>();
-  voc[1].next_level = lv2;
-  auto lv3 = rime::New<rime::Vocabulary>();
-  (*lv2)[2].next_level = lv3;
-  auto lv4 = rime::New<rime::Vocabulary>();
-  (*lv3)[3].next_level = lv4;
-  d->code.back() = 1;
-  d->code.push_back(2);
-  d->code.push_back(3);
-  d->text = "yi-er-san";
-  (*lv3)[3].entries.push_back(d);
-  d = rime::New<rime::ShortDictEntry>(*d);
-  d->code.push_back(4);
-  d->text = "yi-er-san-si";
-  (*lv4)[-1].entries.push_back(d);
-  d = rime::New<rime::ShortDictEntry>(*d);
-  d->code.resize(3);
-  d->code.push_back(2);
-  d->code.push_back(1);
-  d->text = "yi-er-san-er-yi";
-  (*lv4)[-1].entries.push_back(d);
+  // Table index order: sorted by the first three syllables, with exact-length
+  // entries before longer tail entries.
+  AddEntry(&voc, {1}, "yi");
+  AddEntry(&voc, {1, 2, 3}, "yi-er-san");
+  AddEntry(&voc, {1, 2, 3, 4}, "yi-er-san-si");
+  AddEntry(&voc, {1, 2, 3, 2, 1}, "yi-er-san-er-yi");
+  AddEntry(&voc, {2}, "er");
+  AddEntry(&voc, {2}, "liang");
+  AddEntry(&voc, {2}, "lia");
+  AddEntry(&voc, {3}, "san");
+  AddEntry(&voc, {3}, "sa");
 }
 
 TEST_F(RimeTableTest, IntegrityTest) {
-  table_.reset(new rime::Table(rime::path{"table_test.bin"}));
+  table_ = std::make_unique<rime::Table>(rime::path{"table_test.bin"});
   ASSERT_TRUE(bool(table_));
   ASSERT_TRUE(table_->Load());
 }
+
+#if !defined(_WIN32) || !defined(RIME_IMPORTS)
+TEST_F(RimeTableTest, BuilderReleasedAfterSuccessfulRetry) {
+  InspectableTable table(rime::path{"table_retry_test.bin"});
+  table.Remove();
+  rime::Syllabary syll;
+  rime::Vocabulary voc;
+  PrepareSampleVocabulary(syll, voc);
+
+  // Trigger an index-build failure after BeginBuild() has created the builder.
+  const rime::SyllableId saved_syllable = voc.codes[0];
+  voc.codes[0] = static_cast<rime::SyllableId>(syll.size());
+  EXPECT_FALSE(table.Build(syll, voc, voc.entries.size()));
+  EXPECT_TRUE(table.has_builder());
+
+  voc.codes[0] = saved_syllable;
+  table.Remove();
+  ASSERT_TRUE(table.Build(syll, voc, voc.entries.size()));
+  ASSERT_TRUE(table.Save());
+  EXPECT_FALSE(table.has_builder());
+  ASSERT_TRUE(table.Load());
+  auto result = table.QueryWords(2);
+  ASSERT_EQ(3, result.remaining());
+  EXPECT_EQ("er", table.GetEntryText(*result.entry()));
+  ASSERT_TRUE(result.Next());
+  EXPECT_EQ("liang", table.GetEntryText(*result.entry()));
+  ASSERT_TRUE(result.Next());
+  EXPECT_EQ("lia", table.GetEntryText(*result.entry()));
+  table.Remove();
+}
+#endif
 
 TEST_F(RimeTableTest, SimpleQuery) {
   EXPECT_STREQ("0", table_->GetSyllableById(0).c_str());
@@ -105,7 +156,7 @@ TEST_F(RimeTableTest, SimpleQuery) {
   rime::TableAccessor v = table_->QueryWords(1);
   ASSERT_FALSE(v.exhausted());
   ASSERT_EQ(1, v.remaining());
-  ASSERT_TRUE(v.entry() != NULL);
+  ASSERT_TRUE(v.entry() != nullptr);
   EXPECT_STREQ("yi", Text(v).c_str());
   EXPECT_EQ(1.0, v.entry()->weight);
   EXPECT_FALSE(v.Next());
@@ -131,24 +182,24 @@ TEST_F(RimeTableTest, SimpleQuery) {
   v = table_->QueryPhrases(code);
   ASSERT_FALSE(v.exhausted());
   ASSERT_EQ(1, v.remaining());
-  ASSERT_TRUE(v.entry() != NULL);
+  ASSERT_TRUE(v.entry() != nullptr);
   EXPECT_STREQ("yi-er-san", Text(v).c_str());
-  ASSERT_TRUE(v.extra_code() == NULL);
+  ASSERT_TRUE(v.extra_code() == nullptr);
   EXPECT_FALSE(v.Next());
 
   code.push_back(4);
   v = table_->QueryPhrases(code);
   EXPECT_FALSE(v.exhausted());
   EXPECT_EQ(2, v.remaining());
-  ASSERT_TRUE(v.entry() != NULL);
+  ASSERT_TRUE(v.entry() != nullptr);
   EXPECT_STREQ("yi-er-san-si", Text(v).c_str());
-  ASSERT_TRUE(v.extra_code() != NULL);
+  ASSERT_TRUE(v.extra_code() != nullptr);
   ASSERT_EQ(1, v.extra_code()->size);
   EXPECT_EQ(4, *v.extra_code()->at);
   EXPECT_TRUE(v.Next());
-  ASSERT_TRUE(v.entry() != NULL);
+  ASSERT_TRUE(v.entry() != nullptr);
   EXPECT_STREQ("yi-er-san-er-yi", Text(v).c_str());
-  ASSERT_TRUE(v.extra_code() != NULL);
+  ASSERT_TRUE(v.extra_code() != nullptr);
   ASSERT_EQ(2, v.extra_code()->size);
   EXPECT_EQ(2, v.extra_code()->at[0]);
   EXPECT_EQ(1, v.extra_code()->at[1]);

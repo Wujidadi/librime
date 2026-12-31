@@ -5,20 +5,42 @@
 // 2013-04-14 GONG Chen <chen.sst@gmail.com>
 //
 #include <fstream>
+
 #include <boost/algorithm/string.hpp>
+
 #include <rime/common.h>
 #include <rime/dict/db_utils.h>
 #include <rime/dict/tsv.h>
 
 namespace rime {
 
+namespace {
+
+void SplitLine(std::string_view line, TsvView* row) {
+  row->clear();
+  size_t start = 0;
+  while (true) {
+    size_t end = line.find('\t', start);
+    row->push_back(line.substr(start, end == std::string_view::npos
+                                          ? std::string_view::npos
+                                          : end - start));
+    if (end == std::string_view::npos)
+      break;
+    start = end + 1;
+  }
+}
+
+}  // namespace
+
 int TsvReader::operator()(Sink* sink) {
   if (!sink)
     return 0;
   LOG(INFO) << "reading tsv file: " << file_path_;
   std::ifstream fin(file_path_.c_str());
-  string line, key, value;
-  Tsv row;
+  string line;
+  string key;
+  string value;
+  TsvView row;
   int line_no = 0;
   int num_entries = 0;
   bool enable_comment = true;
@@ -32,8 +54,8 @@ int TsvReader::operator()(Sink* sink) {
       if (boost::starts_with(line, "#@")) {
         // metadata
         line.erase(0, 2);
-        boost::algorithm::split(row, line, boost::algorithm::is_any_of("\t"));
-        if (row.size() != 2 || !sink->MetaPut(row[0], row[1])) {
+        SplitLine(line, &row);
+        if (row.size() != 2 || !sink->MetaPut(string(row[0]), string(row[1]))) {
           LOG(WARNING) << "invalid metadata at line " << line_no
                        << " in file: " << file_path_ << ".";
         }
@@ -44,7 +66,7 @@ int TsvReader::operator()(Sink* sink) {
       continue;
     }
     // read a tsv entry
-    boost::algorithm::split(row, line, boost::algorithm::is_any_of("\t"));
+    SplitLine(line, &row);
     if (!parser_(row, &key, &value) || !sink->Put(key, value)) {
       LOG(WARNING) << "invalid entry at line " << line_no
                    << " in file: " << file_path_ << ".";
@@ -61,10 +83,12 @@ int TsvWriter::operator()(Source* source) {
     return 0;
   LOG(INFO) << "writing tsv file: " << file_path_;
   std::ofstream fout(file_path_.c_str());
+  fout.exceptions(std::ios::failbit | std::ios::badbit);
   if (!file_description.empty()) {
     fout << "# " << file_description << std::endl;
   }
-  string key, value;
+  string key;
+  string value;
   while (source->MetaGet(&key, &value)) {
     fout << "#@" << key << '\t' << value << std::endl;
   }

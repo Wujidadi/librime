@@ -5,8 +5,8 @@
 // 2011-06-20 GONG Chen <chen.sst@gmail.com>
 //
 #include <rime/common.h>
-#include <rime/segmentation.h>
 #include <rime/gear/fallback_segmentor.h>
+#include <rime/segmentation.h>
 
 namespace rime {
 
@@ -20,7 +20,7 @@ bool FallbackSegmentor::Proceed(Segmentation* segmentation) {
     return false;
 
   const string& input(segmentation->input());
-  int k = segmentation->GetCurrentStartPosition();
+  size_t k = segmentation->GetCurrentStartPosition();
   DLOG(INFO) << "current start pos: " << k;
   if (k == input.length())
     return false;

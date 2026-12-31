@@ -5,11 +5,13 @@
 // 2011-11-02 GONG Chen <chen.sst@gmail.com>
 //
 #include <boost/algorithm/string.hpp>
+
 #include <filesystem>
+
 #include <rime/common.h>
+#include <rime/dict/db.h>
 #include <rime/resource.h>
 #include <rime/service.h>
-#include <rime/dict/db.h>
 
 namespace rime {
 
@@ -27,7 +29,7 @@ DbComponentBase::DbComponentBase()
     : db_resource_resolver_(
           Service::instance().CreateResourceResolver(kDbResourceType)) {}
 
-DbComponentBase::~DbComponentBase() {}
+DbComponentBase::~DbComponentBase() = default;
 
 path DbComponentBase::DbFilePath(const string& name,
                                  const string& extension) const {

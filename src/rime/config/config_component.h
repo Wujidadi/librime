@@ -8,7 +8,9 @@
 #define RIME_CONFIG_COMPONENT_H_
 
 #include <iostream>
+#include <mutex>
 #include <type_traits>
+
 #include <rime/common.h>
 #include <rime/component.h>
 #include <rime/config/config_types.h>
@@ -23,7 +25,7 @@ class Config : public Class<Config, const string&>, public ConfigItemRef {
   // CAVEAT: Config instances created without argument will NOT
   // be managed by ConfigComponent
   RIME_DLL Config();
-  RIME_DLL virtual ~Config();
+  RIME_DLL ~Config() override;
   // instances of Config with identical config id share a copy of config data
   // in the ConfigComponent
   explicit Config(an<ConfigData> data);
@@ -37,7 +39,7 @@ class Config : public Class<Config, const string&>, public ConfigItemRef {
 
   // access a tree node of a particular type with "path/to/node"
   RIME_DLL bool IsNull(const string& path);
-  bool IsValue(const string& path);
+  RIME_DLL bool IsValue(const string& path);
   RIME_DLL bool IsList(const string& path);
   RIME_DLL bool IsMap(const string& path);
   RIME_DLL bool GetBool(const string& path, bool* value);
@@ -62,8 +64,8 @@ class Config : public Class<Config, const string&>, public ConfigItemRef {
   using ConfigItemRef::operator=;
 
  protected:
-  an<ConfigItem> GetItem() const;
-  void SetItem(an<ConfigItem> item);
+  an<ConfigItem> GetItem() const override;
+  void SetItem(an<ConfigItem> item) override;
 
   an<ConfigData> data_;
 };
@@ -93,8 +95,8 @@ struct UserConfigResourceProvider {
 class ConfigComponentBase : public Config::Component {
  public:
   RIME_DLL ConfigComponentBase(ResourceResolver* resource_resolver);
-  RIME_DLL virtual ~ConfigComponentBase();
-  RIME_DLL Config* Create(const string& file_name);
+  RIME_DLL ~ConfigComponentBase() override;
+  RIME_DLL Config* Create(const string& file_name) override;
 
  protected:
   virtual an<ConfigData> LoadConfig(const string& config_id) = 0;
@@ -102,6 +104,8 @@ class ConfigComponentBase : public Config::Component {
 
  private:
   an<ConfigData> GetConfigData(const string& file_name);
+  // guards cache_; deployment tasks load configs on the work thread
+  std::mutex cache_mutex_;
   map<string, weak<ConfigData>> cache_;
 };
 
@@ -128,7 +132,7 @@ class ConfigComponent : public ConfigComponentBase {
 class ConfigLoader {
  public:
   RIME_DLL an<ConfigData> LoadConfig(ResourceResolver* resource_resolver,
-                                     const string& config_id);
+                                     const string& config_id) const;
   void set_auto_save(bool auto_save) { auto_save_ = auto_save; }
 
  private:

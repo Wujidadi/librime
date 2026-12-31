@@ -5,12 +5,12 @@
 // 2013-11-05 GONG Chen <chen.sst@gmail.com>
 //
 #include <rime/candidate.h>
-#include <rime/engine.h>
-#include <rime/schema.h>
-#include <rime/translation.h>
 #include <rime/dict/reverse_lookup_dictionary.h>
+#include <rime/engine.h>
 #include <rime/gear/reverse_lookup_filter.h>
 #include <rime/gear/translator_commons.h>
+#include <rime/schema.h>
+#include <rime/translation.h>
 
 namespace rime {
 
@@ -19,7 +19,7 @@ class ReverseLookupFilterTranslation : public CacheTranslation {
   ReverseLookupFilterTranslation(an<Translation> translation,
                                  ReverseLookupFilter* filter)
       : CacheTranslation(translation), filter_(filter) {}
-  virtual an<Candidate> Peek();
+  an<Candidate> Peek() override;
 
  protected:
   ReverseLookupFilter* filter_;
@@ -45,7 +45,7 @@ void ReverseLookupFilter::Initialize() {
   if (!engine_)
     return;
   Ticket ticket(engine_, name_space_);
-  if (auto c = ReverseLookupDictionary::Require("reverse_lookup_dictionary")) {
+  if (auto* c = ReverseLookupDictionary::Require("reverse_lookup_dictionary")) {
     rev_dict_.reset(c->Create(ticket));
     if (rev_dict_ && !rev_dict_->Load()) {
       rev_dict_.reset();
@@ -59,7 +59,7 @@ void ReverseLookupFilter::Initialize() {
 }
 
 an<Translation> ReverseLookupFilter::Apply(an<Translation> translation,
-                                           CandidateList* candidates) {
+                                           CandidateList* /*candidates*/) {
   if (!initialized_) {
     Initialize();
   }

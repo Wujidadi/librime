@@ -2,11 +2,12 @@
 #define RIME_ASCII_COMPOSER_H_
 
 #include <chrono>
+
 #include <rime/common.h>
 #include <rime/component.h>
+#include <rime/gear/key_binding_processor.h>
 #include <rime/key_event.h>
 #include <rime/processor.h>
-#include <rime/gear/key_binding_processor.h>
 
 namespace rime {
 
@@ -29,9 +30,9 @@ class AsciiComposer : public Processor,
                       public KeyBindingProcessor<AsciiComposer> {
  public:
   AsciiComposer(const Ticket& ticket);
-  virtual ~AsciiComposer();
+  ~AsciiComposer() override;
 
-  virtual ProcessResult ProcessKeyEvent(const KeyEvent& key_event);
+  ProcessResult ProcessKeyEvent(const KeyEvent& key_event) override;
 
   // 開放給 bindings 的動作處理函數
   bool CommitRawInput(Context* ctx);

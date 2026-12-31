@@ -6,6 +6,7 @@
 //
 
 #include <gtest/gtest.h>
+
 #include <rime/common.h>
 #include <rime/engine.h>
 #include <rime/segmentation.h>
@@ -15,7 +16,7 @@ using namespace rime;
 
 TEST(AbcSegmentorTest, NoMatch) {
   Segmentor::Component* component = Segmentor::Require("abc_segmentor");
-  ASSERT_TRUE(component != NULL);
+  ASSERT_TRUE(component != nullptr);
   the<Engine> engine(Engine::Create());
   the<Segmentor> segmentor(component->Create(engine.get()));
   ASSERT_TRUE(bool(segmentor));
@@ -29,7 +30,7 @@ TEST(AbcSegmentorTest, NoMatch) {
 
 TEST(AbcSegmentorTest, FullMatch) {
   Segmentor::Component* component = Segmentor::Require("abc_segmentor");
-  ASSERT_TRUE(component != NULL);
+  ASSERT_TRUE(component != nullptr);
   the<Engine> engine(Engine::Create());
   the<Segmentor> segmentor(component->Create(engine.get()));
   ASSERT_TRUE(bool(segmentor));
@@ -46,7 +47,7 @@ TEST(AbcSegmentorTest, FullMatch) {
 
 TEST(AbcSegmentorTest, PrefixMatch) {
   Segmentor::Component* component = Segmentor::Require("abc_segmentor");
-  ASSERT_TRUE(component != NULL);
+  ASSERT_TRUE(component != nullptr);
   the<Engine> engine(Engine::Create());
   the<Segmentor> segmentor(component->Create(engine.get()));
   ASSERT_TRUE(bool(segmentor));

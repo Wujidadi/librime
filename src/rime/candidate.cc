@@ -10,7 +10,8 @@ namespace rime {
 
 static an<Candidate> UnpackShadowCandidate(const an<Candidate>& cand) {
   auto shadow = As<ShadowCandidate>(cand);
-  return shadow ? shadow->item() : cand;
+  // (tail-)recursively unpack Shadow (#1275)
+  return shadow ? UnpackShadowCandidate(shadow->item()) : cand;
 }
 
 an<Candidate> Candidate::GetGenuineCandidate(const an<Candidate>& cand) {
@@ -31,7 +32,7 @@ vector<of<Candidate>> Candidate::GetGenuineCandidates(
   return result;
 }
 
-int Candidate::compare(const Candidate& other) {
+int Candidate::compare(const Candidate& other) const {
   // the one nearer to the beginning of segment comes first
   int k = start_ - other.start_;
   if (k != 0)

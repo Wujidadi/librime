@@ -7,12 +7,12 @@
 #ifndef RIME_SCRIPT_TRANSLATOR_H_
 #define RIME_SCRIPT_TRANSLATOR_H_
 
-#include <rime/common.h>
-#include <rime/translation.h>
-#include <rime/translator.h>
 #include <rime/algo/algebra.h>
+#include <rime/common.h>
 #include <rime/gear/memory.h>
 #include <rime/gear/translator_commons.h>
+#include <rime/translation.h>
+#include <rime/translator.h>
 
 namespace rime {
 
@@ -30,11 +30,10 @@ class ScriptTranslator : public Translator,
  public:
   ScriptTranslator(const Ticket& ticket);
 
-  virtual an<Translation> Query(const string& input,
-                                const Segment& segment) override;
-  virtual bool Memorize(const CommitEntry& commit_entry) override;
-  virtual bool ProcessSegmentOnCommit(CommitEntry& commit_entry,
-                                      const Segment& seg) override;
+  an<Translation> Query(const string& input, const Segment& segment) override;
+  bool Memorize(const CommitEntry& commit_entry) override;
+  bool ProcessSegmentOnCommit(CommitEntry& commit_entry,
+                              const Segment& seg) override;
 
   string FormatPreedit(const string& preedit);
   string Spell(const Code& code);

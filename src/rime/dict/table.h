@@ -9,10 +9,13 @@
 #define RIME_TABLE_H_
 
 #include <cstring>
+
+#include <boost/container/small_vector.hpp>
+
 #include <rime/common.h>
 #include <rime/dict/mapped_file.h>
-#include <rime/dict/vocabulary.h>
 #include <rime/dict/string_table.h>
+#include <rime/dict/vocabulary.h>
 
 #define RIME_TABLE_UNION(U, V, A, a, B, b)                           \
   struct U {                                                         \
@@ -96,15 +99,15 @@ struct Metadata {
 class TableAccessor {
  public:
   TableAccessor() = default;
-  TableAccessor(const Code& index_code,
+  TableAccessor(Code index_code,
                 const List<table::Entry>* entries,
                 double credibility = 0.0,
                 double quality_len = 0.0);
-  TableAccessor(const Code& index_code,
+  TableAccessor(Code index_code,
                 const Array<table::Entry>* entries,
                 double credibility = 0.0,
                 double quality_len = 0.0);
-  TableAccessor(const Code& index_code,
+  TableAccessor(Code index_code,
                 const table::TailIndex* code_map,
                 double credibility = 0.0,
                 double quality_len = 0.0);
@@ -131,6 +134,15 @@ class TableAccessor {
 };
 
 using TableQueryResult = map<int, vector<TableAccessor>>;
+
+// A query walks at most Code::kIndexCodeMaxLength levels plus the tail lookup,
+// and every level pushes one entry. Copies of a TableQuery (one per queued
+// branch) therefore stay inline instead of allocating.
+template <class T>
+using TableQueryStack =
+    boost::container::small_vector<T, Code::kIndexCodeMaxLength + 1>;
+
+using TableQueryCode = TableQueryStack<SyllableId>;
 
 struct SyllableGraph;
 
@@ -166,10 +178,10 @@ class TableQuery {
 
  protected:
   size_t level_ = 0;
-  Code index_code_;
-  vector<double> credibility_;
-  vector<double> quality_len_;
-  vector<size_t> last_pos_;
+  TableQueryCode index_code_;
+  TableQueryStack<double> credibility_;
+  TableQueryStack<double> quality_len_;
+  TableQueryStack<size_t> last_pos_;
 
  private:
   bool Walk(SyllableId syllable_id);
@@ -183,12 +195,15 @@ class TableQuery {
 class Table : public MappedFile {
  public:
   RIME_DLL Table(const path& file_path);
-  virtual ~Table();
+  RIME_DLL ~Table() override;
 
   RIME_DLL bool Load();
+  // Builds the string table and writes the file.
   RIME_DLL bool Save();
+  // Builds the table index from the vocabulary. The string table is built in
+  // Save(), so the caller may release the vocabulary in between.
   RIME_DLL bool Build(const Syllabary& syllabary,
-                      const Vocabulary& vocabulary,
+                      const Vocabulary& entries,
                       size_t num_entries,
                       uint32_t dict_file_checksum = 0);
 
@@ -203,24 +218,36 @@ class Table : public MappedFile {
 
   uint32_t dict_file_checksum() const;
   table::Metadata* metadata() const { return metadata_; }
+  bool IsStringTableAligned() const {
+    return !metadata_ || StringTable::IsAligned(metadata_->string_table.get());
+  }
 
  private:
-  table::Index* BuildIndex(const Vocabulary& vocabulary, size_t num_syllables);
-  table::HeadIndex* BuildHeadIndex(const Vocabulary& vocabulary,
+  bool BeginBuild(const Syllabary& syllabary,
+                  size_t num_entries,
+                  uint32_t dict_file_checksum);
+  bool FinishBuild();
+  table::Index* BuildIndex(const Vocabulary& entries, size_t num_syllables);
+  table::HeadIndex* BuildHeadIndex(const Vocabulary& entries,
                                    size_t num_syllables);
-  table::TrunkIndex* BuildTrunkIndex(const Code& prefix,
-                                     const Vocabulary& vocabulary);
-  table::TailIndex* BuildTailIndex(const Code& prefix,
-                                   const Vocabulary& vocabulary);
-  bool BuildPhraseIndex(Code code,
-                        const Vocabulary& vocabulary,
-                        map<string, int>* index_data);
-  Array<table::Entry>* BuildEntryArray(const ShortDictEntryList& entries);
-  bool BuildEntryList(const ShortDictEntryList& src, List<table::Entry>* dest);
-  bool BuildEntry(const ShortDictEntry& dict_entry, table::Entry* entry);
+  table::TrunkIndex* BuildTrunkIndex(const Vocabulary& entries,
+                                     size_t begin,
+                                     size_t end,
+                                     size_t depth);
+  table::TailIndex* BuildTailIndex(const Vocabulary& entries,
+                                   size_t begin,
+                                   size_t end);
+  bool BuildEntryList(const Vocabulary& src,
+                      size_t begin,
+                      size_t end,
+                      List<table::Entry>* dest);
+  bool BuildEntry(const Vocabulary& src,
+                  const Vocabulary::Entry& entry,
+                  table::Entry* dest);
 
   string GetString(const table::StringType& x);
   bool AddString(const string& src, table::StringType* dest, double weight);
+  bool AddString(std::string_view src, table::StringType* dest, double weight);
   bool OnBuildStart();
   bool OnBuildFinish();
   bool OnLoad();

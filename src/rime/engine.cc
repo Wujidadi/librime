@@ -6,10 +6,11 @@
 //
 #include <cctype>
 #include <chrono>
+
 #include <rime/common.h>
 #include <rime/composition.h>
-#include <rime/context.h>
 #include <rime/config/config_types.h>
+#include <rime/context.h>
 #include <rime/engine.h>
 #include <rime/filter.h>
 #include <rime/formatter.h>
@@ -90,16 +91,16 @@ inline void UpdateComponentConditions(vector<ComponentEntry<T>>& components,
 class ConcreteEngine : public Engine {
  public:
   ConcreteEngine();
-  virtual ~ConcreteEngine();
-  virtual bool ProcessKey(const KeyEvent& key_event) {
+  ~ConcreteEngine() override;
+  bool ProcessKey(const KeyEvent& key_event) override {
     return ProcessKey(key_event, /* synthetic= */ false);
   }
-  virtual bool ProcessSyntheticKey(const KeyEvent& key_event) {
+  bool ProcessSyntheticKey(const KeyEvent& key_event) override {
     return ProcessKey(key_event, /* synthetic= */ true);
   }
-  virtual void ApplySchema(Schema* schema);
-  virtual void CommitText(string text);
-  virtual void Compose(Context* ctx);
+  void ApplySchema(Schema* schema) override;
+  void CommitText(string text) override;
+  void Compose(Context* ctx) override;
 
  protected:
   bool ProcessKey(const KeyEvent& key_event, bool synthetic);
@@ -121,6 +122,7 @@ class ConcreteEngine : public Engine {
   vector<of<Formatter>> formatters_;
   vector<of<Processor>> post_processors_;
   an<Switcher> switcher_;
+  size_t components_generation_ = 0;
 };
 
 // implementations
@@ -166,15 +168,20 @@ ConcreteEngine::~ConcreteEngine() {
 
 bool ConcreteEngine::ProcessKey(const KeyEvent& key_event, bool synthetic) {
   DLOG(INFO) << "process key: " << key_event << ", synthetic: " << synthetic;
+  const size_t generation = components_generation_;
   ProcessResult ret = kNoop;
   for (auto& entry : processors_) {
     if (!entry.enabled)
       continue;
-    ret = entry.component->ProcessKeyEvent(key_event);
-    if (ret == kRejected)
-      break;
+    // retain the active processor, as it may call ApplySchema to
+    // reinitialize components and release processors_ in ProcessKeyEvent.
+    auto processor = entry.component;
+    ret = processor->ProcessKeyEvent(key_event);
     if (ret == kAccepted)
       return true;
+    // exit the loop if processors_ has been reinitialized.
+    if (ret == kRejected || components_generation_ != generation)
+      break;
   }
   // record unhandled keys, eg. spaces, numbers, bksp's.
   // skip internal synthetic key events which won't reach the client app.
@@ -182,12 +189,14 @@ bool ConcreteEngine::ProcessKey(const KeyEvent& key_event, bool synthetic) {
     context_->commit_history().Push(key_event);
   }
   // post-processing
-  for (auto& processor : post_processors_) {
+  const size_t post_generation = components_generation_;
+  for (auto& entry : post_processors_) {
+    auto processor = entry;
     ret = processor->ProcessKeyEvent(key_event);
-    if (ret == kRejected)
-      break;
     if (ret == kAccepted)
       return true;
+    if (ret == kRejected || components_generation_ != post_generation)
+      break;
   }
   // notify interested parties
   context_->unhandled_key_notifier()(context_.get(), key_event);
@@ -382,8 +391,8 @@ void ConcreteEngine::ApplySchema(Schema* schema) {
 inline bool HasOnlyKeys(ConfigMap* map, const set<string>& allowed_keys) {
   if (!map)
     return false;
-  for (auto it = map->begin(); it != map->end(); ++it) {
-    if (allowed_keys.find(it->first) == allowed_keys.end())
+  for (auto& it : *map) {
+    if (allowed_keys.find(it.first) == allowed_keys.end())
       return false;
   }
   return true;
@@ -562,6 +571,7 @@ void ConcreteEngine::InitializeComponents() {
   filters_.clear();
   formatters_.clear();
   post_processors_.clear();
+  ++components_generation_;
 
   if (switcher_) {
     ComponentEntry<Processor> entry;
@@ -588,7 +598,7 @@ void ConcreteEngine::InitializeComponents() {
   CreateComponentsFromList<Filter>(this, config, "engine/filters", "filter",
                                    filters_);
   // create formatters
-  auto c_formatter = Formatter::Require("shape_formatter");
+  auto* c_formatter = Formatter::Require("shape_formatter");
   if (c_formatter) {
     an<Formatter> f(c_formatter->Create(Ticket(this)));
     if (f) {
@@ -600,7 +610,7 @@ void ConcreteEngine::InitializeComponents() {
     LOG(WARNING) << "shape_formatter not available.";
   }
   // create post-processors
-  auto c_processor = Processor::Require("shape_processor");
+  auto* c_processor = Processor::Require("shape_processor");
   if (c_processor) {
     an<Processor> p(c_processor->Create(Ticket(this)));
     if (p) {

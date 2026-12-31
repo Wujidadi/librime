@@ -1,6 +1,8 @@
 #ifndef RIME_NO_LOGGING_H_
 #define RIME_NO_LOGGING_H_
 
+#include "log_sink.h"
+
 namespace rime {
 
 class VoidLogger {
@@ -11,7 +13,7 @@ class VoidLogger {
   VoidLogger& stream() { return *this; }
 
   template <class T>
-  VoidLogger& operator<<(const T& x) {
+  VoidLogger& operator<<(const T&) {
     return *this;
   }
 };
@@ -23,12 +25,19 @@ class Voidify {
   void operator&(VoidLogger&) {}
 };
 
+// Keep the VLOG control API available when logging is compiled out.
+inline bool VlogIsOn(int /*verbose_level*/) {
+  return false;
+}
+inline void SetVlogLevel(int /*verbose_level*/) {}
+
 }  // namespace rime
 
 #define RIME_NO_LOG \
   true ? (void)0 : rime::Voidify() & rime::VoidLogger().stream()
 
 #define LOG(severity) RIME_NO_LOG
+#define VLOG_IS_ON(verboselevel) false
 #define VLOG(verboselevel) RIME_NO_LOG
 #define LOG_IF(severity, condition) RIME_NO_LOG
 #define LOG_EVERY_N(severity, n) RIME_NO_LOG

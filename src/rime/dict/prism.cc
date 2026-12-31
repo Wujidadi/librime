@@ -6,8 +6,10 @@
 // 2012-01-26 GONG Chen <chen.sst@gmail.com>  spelling algebra support
 //
 #include <cfloat>
+#include <cstdlib>
 #include <cstring>
 #include <queue>
+
 #include <rime/algo/algebra.h>
 #include <rime/dict/prism.h>
 
@@ -39,7 +41,7 @@ const char kDefaultAlphabet[] = "abcdefghijklmnopqrstuvwxyz";
 
 SpellingAccessor::SpellingAccessor(prism::SpellingMap* spelling_map,
                                    SyllableId spelling_id)
-    : spelling_id_(spelling_id), iter_(NULL), end_(NULL) {
+    : spelling_id_(spelling_id), iter_(nullptr), end_(nullptr) {
   if (spelling_map &&
       spelling_id < static_cast<SyllableId>(spelling_map->size)) {
     iter_ = spelling_map->at[spelling_id].begin();
@@ -50,8 +52,13 @@ SpellingAccessor::SpellingAccessor(prism::SpellingMap* spelling_map,
 bool SpellingAccessor::Next() {
   if (exhausted())
     return false;
-  if (!iter_ || ++iter_ >= end_)
+  if (!iter_) {
     spelling_id_ = -1;
+  } else {
+    ++iter_;
+    if (iter_ >= end_)
+      spelling_id_ = -1;
+  }
   return exhausted();
 }
 
@@ -99,12 +106,22 @@ bool Prism::Load() {
     Close();
     return false;
   }
-  if (strncmp(metadata_->format, kPrismFormatPrefix, kPrismFormatPrefixLen)) {
+  if (strncmp(metadata_->format, kPrismFormatPrefix, kPrismFormatPrefixLen) !=
+      0) {
     LOG(ERROR) << "invalid metadata.";
     Close();
     return false;
   }
-  format_ = atof(&metadata_->format[kPrismFormatPrefixLen]);
+  // Controlled metadata format field.
+  const char* format_str = &metadata_->format[kPrismFormatPrefixLen];
+  char* format_end = nullptr;
+  double parsed_format = std::strtod(format_str, &format_end);
+  if (format_end == format_str) {
+    LOG(ERROR) << "invalid prism format version.";
+    Close();
+    return false;
+  }
+  format_ = parsed_format;
 
   // 版本檢查: 強制重構舊版本
   if (format_ < kPrismFormatVersion - DBL_EPSILON) {
@@ -124,7 +141,7 @@ bool Prism::Load() {
   LOG(INFO) << "found double array image of size " << array_size << ".";
   trie_->set_array(array, array_size);
 
-  spelling_map_ = NULL;
+  spelling_map_ = nullptr;
   if (format_ > 1.0 - DBL_EPSILON) {
     spelling_map_ = metadata_->spelling_map.get();
   }
@@ -162,7 +179,7 @@ bool Prism::Build(const Syllabary& syllabary,
       max_key_length = (std::max)(max_key_length, it->length());
     }
   }
-  if (0 != trie_->build(num_spellings, &keys[0])) {
+  if (0 != trie_->build(num_spellings, keys.data())) {
     LOG(ERROR) << "Error building double-array trie.";
     return false;
   }
@@ -179,7 +196,7 @@ bool Prism::Build(const Syllabary& syllabary,
     return false;
   }
   // creating metadata
-  auto metadata = Allocate<prism::Metadata>();
+  auto* metadata = Allocate<prism::Metadata>();
   if (!metadata) {
     LOG(ERROR) << "Error creating metadata in file '" << file_path() << "'.";
     return false;
@@ -215,16 +232,16 @@ bool Prism::Build(const Syllabary& syllabary,
   if (script) {
     map<string, SyllableId> syllable_to_id;
     SyllableId syll_id = 0;
-    for (auto it = syllabary.begin(); it != syllabary.end(); ++it) {
-      syllable_to_id[*it] = syll_id++;
+    for (const auto& it : syllabary) {
+      syllable_to_id[it] = syll_id++;
     }
-    auto spelling_map = CreateArray<prism::SpellingMapItem>(num_spellings);
+    auto* spelling_map = CreateArray<prism::SpellingMapItem>(num_spellings);
     if (!spelling_map) {
       LOG(ERROR) << "Error creating spelling map.";
       return false;
     }
     auto i = script->begin();
-    auto item = spelling_map->begin();
+    auto* item = spelling_map->begin();
     for (; i != script->end(); ++i, ++item) {
       size_t list_size = i->second.size();
       item->size = list_size;
@@ -234,7 +251,7 @@ bool Prism::Build(const Syllabary& syllabary,
         return false;
       }
       auto j = i->second.begin();
-      auto desc = item->begin();
+      auto* desc = item->begin();
       for (; j != i->second.end(); ++j, ++desc) {
         desc->syllable_id = syllable_to_id[j->str];
         // 打包寫入 type + is_correction
@@ -261,11 +278,18 @@ bool Prism::Build(const Syllabary& syllabary,
 }
 
 bool Prism::HasKey(std::string_view key) {
+  if (key.empty())  // Darts reads a zero length as NUL-terminated; see GetValue
+    return false;
   int value = trie_->exactMatchSearch<int>(key.data(), key.length());
   return value != -1;
 }
 
 bool Prism::GetValue(std::string_view key, int* value) const {
+  // Darts reads a zero length as "NUL-terminated", which would run off a
+  // default-constructed view and would resolve "zhong" for a zero-length view
+  // of it. An empty key matches nothing.
+  if (!value || key.empty())
+    return false;
   int result = trie_->exactMatchSearch<int>(key.data(), key.length());
   if (result == -1) {
     return false;

@@ -5,18 +5,21 @@
 // 2012-01-03 GONG Chen <chen.sst@gmail.com>
 //
 #include <boost/algorithm/string.hpp>
+
+#include <memory>
+
+#include <rime/algo/syllabifier.h>
 #include <rime/candidate.h>
+#include <rime/dict/dictionary.h>
+#include <rime/dict/reverse_lookup_dictionary.h>
 #include <rime/engine.h>
+#include <rime/gear/reverse_lookup_translator.h>
+#include <rime/gear/table_translator.h>
+#include <rime/gear/translator_commons.h>
 #include <rime/schema.h>
 #include <rime/segmentation.h>
 #include <rime/ticket.h>
 #include <rime/translation.h>
-#include <rime/algo/syllabifier.h>
-#include <rime/dict/dictionary.h>
-#include <rime/dict/reverse_lookup_dictionary.h>
-#include <rime/gear/reverse_lookup_translator.h>
-#include <rime/gear/translator_commons.h>
-#include <rime/gear/table_translator.h>
 
 // static const char* quote_left = "\xef\xbc\x88";
 // static const char* quote_right = "\xef\xbc\x89";
@@ -35,7 +38,7 @@ class ReverseLookupTranslation : public TableTranslation {
                            DictEntryIterator&& iter,
                            bool quality)
       : TableTranslation(options,
-                         NULL,
+                         nullptr,
                          input,
                          start,
                          end,
@@ -44,8 +47,8 @@ class ReverseLookupTranslation : public TableTranslation {
         dict_(dict),
         options_(options),
         quality_(quality) {}
-  virtual an<Candidate> Peek();
-  virtual int Compare(an<Translation> other, const CandidateList& candidates);
+  an<Candidate> Peek() override;
+  int Compare(an<Translation> other, const CandidateList& candidates) override;
 
  protected:
   ReverseLookupDictionary* dict_;
@@ -74,7 +77,7 @@ an<Candidate> ReverseLookupTranslation::Peek() {
 }
 
 int ReverseLookupTranslation::Compare(an<Translation> other,
-                                      const CandidateList& candidates) {
+                                      const CandidateList& /*candidates*/) {
   if (!other || other->exhausted())
     return -1;
   if (exhausted())
@@ -105,7 +108,7 @@ void ReverseLookupTranslator::Initialize() {
   if (!engine_)
     return;
   Ticket ticket(engine_, name_space_);
-  options_.reset(new TranslatorOptions(ticket));
+  options_ = std::make_unique<TranslatorOptions>(ticket);
   Config* config = engine_->schema()->config();
   if (!config)
     return;
@@ -118,7 +121,7 @@ void ReverseLookupTranslator::Initialize() {
       options_->set_enable_completion(false);  // overridden default
   }
 
-  if (auto component = Dictionary::Require("dictionary")) {
+  if (auto* component = Dictionary::Require("dictionary")) {
     dict_.reset(component->Create(ticket));
   }
   if (dict_) {
@@ -126,7 +129,7 @@ void ReverseLookupTranslator::Initialize() {
   } else {
     return;
   }
-  auto rev_component =
+  auto* rev_component =
       ReverseLookupDictionary::Require("reverse_lookup_dictionary");
   if (!rev_component)
     return;

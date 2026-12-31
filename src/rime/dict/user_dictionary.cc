@@ -7,20 +7,23 @@
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
+
 #include <boost/algorithm/string.hpp>
+#include <boost/container/small_vector.hpp>
 #include <boost/scope_exit.hpp>
-#include <rime/common.h>
-#include <rime/language.h>
-#include <rime/schema.h>
-#include <rime/service.h>
-#include <rime/ticket.h>
+
 #include <rime/algo/dynamics.h>
-#include <rime/algo/syllabifier.h>
 #include <rime/algo/strings.h>
+#include <rime/algo/syllabifier.h>
+#include <rime/common.h>
 #include <rime/dict/db.h>
 #include <rime/dict/table.h>
 #include <rime/dict/user_dictionary.h>
 #include <rime/dict/vocabulary.h>
+#include <rime/language.h>
+#include <rime/schema.h>
+#include <rime/service.h>
+#include <rime/ticket.h>
 
 namespace rime {
 
@@ -30,8 +33,10 @@ struct DfsState {
   TickCount present_tick;
   double discard_threshold;
   Code code;
-  vector<double> credibility;
-  vector<double> quality_len;
+  // Depth is bounded by the input, but phrase queries cap it at 5 syllables;
+  // 8 keeps the common case inline and spills to the heap beyond that.
+  boost::container::small_vector<double, 8> credibility;
+  boost::container::small_vector<double, 8> quality_len;
   hash_map<int, DictEntryList> query_result;
   an<DbAccessor> accessor;
   string key;
@@ -39,10 +44,10 @@ struct DfsState {
 
   size_t depth() const { return code.size(); }
 
-  bool IsExactMatch(const string& prefix) {
+  bool IsExactMatch(const string& prefix) const {
     return boost::starts_with(key, prefix + '\t');
   }
-  bool IsPrefixMatch(const string& prefix) {
+  bool IsPrefixMatch(const string& prefix) const {
     return boost::starts_with(key, prefix);
   }
   void RecruitEntry(size_t pos,
@@ -82,11 +87,11 @@ void DfsState::RecruitEntry(size_t pos,
       vector<string> syllables =
           strings::split(full_code, " ", strings::SplitBehavior::SkipToken);
       Code numeric_code;
-      for (auto s = syllables.begin(); s != syllables.end(); ++s) {
-        auto found = syllabary->find(*s);
+      for (auto& syllable : syllables) {
+        auto found = syllabary->find(syllable);
         if (found == syllabary->end()) {
           LOG(ERROR) << "failed to recruit dict entry '" << e->text
-                     << "', unrecognized syllable: " << *s;
+                     << "', unrecognized syllable: " << syllable;
           return;
         }
         numeric_code.push_back(found->second);
@@ -173,7 +178,7 @@ bool UserDictionary::Load() {
   if (!db_->loaded() && !db_->Open()) {
     // try to recover managed db in available work thread
     Deployer& deployer(Service::instance().deployer());
-    auto task = DeploymentTask::Require("userdb_recovery_task");
+    auto* task = DeploymentTask::Require("userdb_recovery_task");
     if (task && Is<Recoverable>(db_) && !deployer.IsWorking()) {
       deployer.ScheduleTask(an<DeploymentTask>(task->Create(db_)));
       deployer.StartWork();
@@ -187,8 +192,9 @@ bool UserDictionary::loaded() const {
   return db_ && !db_->disabled() && db_->loaded();
 }
 
+// A disabled db is being recovered in another thread; don't write to it.
 bool UserDictionary::readonly() const {
-  return db_ && db_->readonly();
+  return db_ && (db_->disabled() || db_->readonly());
 }
 
 // this is a one-pass scan for the user db which supports sequential access
@@ -236,7 +242,7 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
     if (!TranslateCodeToString(state->code, &prefix))
       continue;
     for (size_t i = 0; i < spelling.second.size(); ++i) {
-      auto props = spelling.second[i];
+      const auto* props = spelling.second[i];
       if (i > 0 && props->type >= kAbbreviation)
         continue;
       state->credibility.push_back(state->credibility.back() +
@@ -280,8 +286,8 @@ void UserDictionary::DfsLookup(const SyllableGraph& syll_graph,
                 break;
               }
               SyllableId syllable_id = 0;
-              for (auto s = syllabary.begin(); s != syllabary.end(); ++s) {
-                syllabary_[*s] = syllable_id++;
+              for (const auto& s : syllabary) {
+                syllabary_[s] = syllable_id++;
               }
             }
             state->RecruitEntry(end_pos, &syllabary_);
@@ -362,7 +368,6 @@ size_t UserDictionary::LookupWords(UserDictEntryIterator* result,
                                    bool predictive,
                                    size_t limit,
                                    string* resume_key) {
-  TickCount present_tick = tick_ + 1;
   size_t len = input.length();
   size_t start = result->cache_size();
   size_t count = 0;
@@ -371,6 +376,13 @@ size_t UserDictionary::LookupWords(UserDictEntryIterator* result,
   string key;
   string value;
   string full_code;
+  if (!loaded()) {
+    if (resume_key)
+      *resume_key = kEnd;
+    return 0;
+  }
+  FetchTickCount();
+  TickCount present_tick = tick_ + 1;
   auto accessor = db_->Query(input);
   if (!accessor || accessor->exhausted()) {
     if (resume_key)
@@ -428,50 +440,97 @@ bool UserDictionary::UpdateEntry(const DictEntry& entry, int commits) {
 bool UserDictionary::UpdateEntry(const DictEntry& entry,
                                  int commits,
                                  const string& new_entry_prefix) {
-  string code_str(entry.custom_code);
-  if (code_str.empty() && !TranslateCodeToString(entry.code, &code_str))
+  if (!loaded())
     return false;
+  string code_str(entry.custom_code);
+  if (code_str.empty()) {
+    if (!TranslateCodeToString(entry.code, &code_str))
+      return false;
+  } else if (code_str.back() != ' ') {
+    code_str += ' ';  // user db codes end with a space
+  }
   string key(code_str + '\t' + entry.text);
-  string value;
+  FetchTickCount();
+  string old_value;
   UserDbValue v;
-  if (db_->Fetch(key, &value)) {
-    v.Unpack(value);
-    if (v.tick > tick_) {
-      v.tick = tick_;  // fix abnormal timestamp
-    }
+  bool existed = db_->Fetch(key, &old_value);
+  if (existed) {
+    v.Unpack(old_value);
+    v.tick = std::min(v.tick, tick_);  // fix abnormal timestamp
   } else if (!new_entry_prefix.empty()) {
     key.insert(0, new_entry_prefix);
+    existed = db_->Fetch(key, &old_value);
   }
+  // every update advances the tick, as the stored value changes
+  TickCount tick = tick_ + 1;
   if (commits > 0) {
     if (v.commits < 0)
       v.commits = -v.commits;  // revive a deleted item
     v.commits += commits;
-    UpdateTickCount(1);
-    v.dee = algo::formula_d(commits, (double)tick_, v.dee, (double)v.tick);
+    v.dee = algo::formula_d(commits, (double)tick, v.dee, (double)v.tick);
   } else if (commits == 0) {
     const double k = 0.1;
-    v.dee = algo::formula_d(k, (double)tick_, v.dee, (double)v.tick);
+    v.dee = algo::formula_d(k, (double)tick, v.dee, (double)v.tick);
   } else if (commits < 0) {  // mark as deleted
     v.commits = (std::min)(-1, -v.commits);
-    v.dee = algo::formula_d(0.0, (double)tick_, v.dee, (double)v.tick);
+    v.dee = algo::formula_d(0.0, (double)tick, v.dee, (double)v.tick);
   }
-  v.tick = tick_;
-  return db_->Update(key, v.Pack());
+  v.tick = tick;
+  return WriteEntry(key, v, existed ? &old_value : nullptr);
+}
+
+bool UserDictionary::WriteEntry(const string& key,
+                                const UserDbValue& value,
+                                const string* old_value) {
+  // outside a transaction, open one, so that both writes or none persist
+  auto transactional = As<Transactional>(db_);
+  bool own_transaction = transactional && !transactional->in_transaction() &&
+                         transactional->BeginTransaction();
+  bool entry_written = db_->Update(key, value.Pack());
+  bool ok =
+      entry_written && db_->MetaUpdate("/tick", std::to_string(value.tick));
+  if (own_transaction) {
+    if (ok)
+      ok = transactional->CommitTransaction();
+    else
+      transactional->AbortTransaction();
+  } else if (entry_written && !ok) {
+    // in the caller's transaction, take the entry write back
+    if (old_value)
+      db_->Update(key, *old_value);
+    else
+      db_->Erase(key);
+  }
+  if (ok)
+    tick_ = value.tick;
+  return ok;
 }
 
 bool UserDictionary::UpdateTickCount(TickCount increment) {
-  tick_ += increment;
+  if (!loaded())
+    return false;
+  FetchTickCount();
+  TickCount tick = tick_ + increment;
   try {
-    return db_->MetaUpdate("/tick", std::to_string(tick_));
+    if (!db_->MetaUpdate("/tick", std::to_string(tick)))
+      return false;
   } catch (...) {
     return false;
   }
+  tick_ = tick;
+  return true;
 }
 
 bool UserDictionary::Initialize() {
   return db_->MetaUpdate("/tick", "0");
 }
 
+bool UserDictionary::Reload() {
+  return loaded() && FetchTickCount();
+}
+
+// Reads the latest tick, including the open transaction's, as written by any
+// dictionary sharing the db.
 bool UserDictionary::FetchTickCount() {
   string value;
   try {
@@ -488,27 +547,48 @@ bool UserDictionary::FetchTickCount() {
 
 bool UserDictionary::NewTransaction() {
   auto db = As<Transactional>(db_);
-  if (!db)
+  if (!db || !loaded())
     return false;
-  CommitPendingTransaction();
-  transaction_time_ = time(NULL);
-  return db->BeginTransaction();
+  // commit the open transaction, whichever dictionary opened it, as a new one
+  // would drop it; if the commit fails, it is lost along with its tick
+  if (db->in_transaction() && !db->CommitTransaction())
+    FetchTickCount();
+  if (!db->BeginTransaction())
+    return false;
+  transaction_id_ = db->transaction_id();
+  transaction_time_ = time(nullptr);
+  return true;
 }
 
 bool UserDictionary::RevertRecentTransaction() {
   auto db = As<Transactional>(db_);
-  if (!db || !db->in_transaction())
+  if (!db || !loaded() || !db->in_transaction())
     return false;
-  if (time(NULL) - transaction_time_ > 3 /*seconds*/)
+  // only the transaction this dictionary opened, if it is still open: another
+  // session may have committed it and opened its own since
+  if (db->transaction_id() != transaction_id_)
     return false;
-  return db->AbortTransaction();
+  if (time(nullptr) - transaction_time_ > 3 /*seconds*/)
+    return false;
+  if (!db->AbortTransaction())
+    return false;
+  // the tick count was rolled back with the transaction
+  FetchTickCount();
+  return true;
 }
 
 bool UserDictionary::CommitPendingTransaction() {
   auto db = As<Transactional>(db_);
-  if (db && db->in_transaction()) {
-    return db->CommitTransaction();
-  }
+  if (!db || !loaded() || !db->in_transaction())
+    return false;
+  // only the transaction this dictionary opened: committing another
+  // session's would take away its undo
+  if (db->transaction_id() != transaction_id_)
+    return false;
+  if (db->CommitTransaction())
+    return true;
+  // the transaction is lost, the tick count with it
+  FetchTickCount();
   return false;
 }
 
@@ -517,7 +597,7 @@ bool UserDictionary::TranslateCodeToString(const Code& code, string* result) {
     return false;
   result->clear();
   for (const SyllableId& syllable_id : code) {
-    string spelling = rev_syllabary_.count(syllable_id)
+    string spelling = rev_syllabary_.contains(syllable_id)
                           ? rev_syllabary_[syllable_id]
                           : (rev_syllabary_[syllable_id] =
                                  table_->GetSyllableById(syllable_id));
@@ -577,16 +657,16 @@ an<DictEntry> UserDictionary::CreateDictEntry(const string& key,
 
 // UserDictionaryComponent members
 
-UserDictionaryComponent::UserDictionaryComponent() {}
+UserDictionaryComponent::UserDictionaryComponent() = default;
 
 UserDictionary* UserDictionaryComponent::Create(const string& dict_name,
                                                 const string& db_class) {
   auto db = db_pool_[dict_name].lock();
   if (!db) {
-    auto component = Db::Require(db_class);
+    auto* component = Db::Require(db_class);
     if (!component) {
       LOG(ERROR) << "undefined db class '" << db_class << "'.";
-      return NULL;
+      return nullptr;
     }
     db.reset(component->Create(dict_name));
     db_pool_[dict_name] = db;
@@ -596,12 +676,12 @@ UserDictionary* UserDictionaryComponent::Create(const string& dict_name,
 
 UserDictionary* UserDictionaryComponent::Create(const Ticket& ticket) {
   if (!ticket.schema)
-    return NULL;
+    return nullptr;
   Config* config = ticket.schema->config();
   bool enable_user_dict = true;
   config->GetBool(ticket.name_space + "/enable_user_dict", &enable_user_dict);
   if (!enable_user_dict)
-    return NULL;
+    return nullptr;
   double discard_threshold = 0.0;
   config->GetDouble(ticket.name_space + "/user_dict_forget_threshold",
                     &discard_threshold);
@@ -614,7 +694,7 @@ UserDictionary* UserDictionaryComponent::Create(const Ticket& ticket) {
   } else {
     LOG(ERROR) << ticket.name_space << "/dictionary not specified in schema '"
                << ticket.schema->schema_id() << "'.";
-    return NULL;
+    return nullptr;
   }
   string db_class("userdb");
   if (config->GetString(ticket.name_space + "/db_class", &db_class)) {

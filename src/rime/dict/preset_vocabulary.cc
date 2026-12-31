@@ -5,10 +5,13 @@
 // 2011-11-27 GONG Chen <chen.sst@gmail.com>
 //
 #include <utf8.h>
-#include <rime/resource.h>
-#include <rime/service.h>
+
 #include <rime/dict/preset_vocabulary.h>
 #include <rime/dict/text_db.h>
+#include <rime/resource.h>
+#include <rime/service.h>
+
+#include <memory>
 
 namespace rime {
 
@@ -26,20 +29,23 @@ VocabularyDb::VocabularyDb(const path& file_path, const string& db_name)
              kVocabularyResourceType.name,
              VocabularyDb::format) {}
 
-static bool rime_vocabulary_entry_parser(const Tsv& row,
+static bool rime_vocabulary_entry_parser(const TsvView& row,
                                          string* key,
                                          string* value) {
-  if (row.size() < 1 || row[0].empty()) {
+  if (row.empty() || row[0].empty()) {
     return false;
   }
-  *key = row[0];
-  *value = row.size() > 1 ? row[1] : "0";
+  key->assign(row[0]);
+  if (row.size() > 1)
+    value->assign(row[1]);
+  else
+    value->assign("0");
   return true;
 }
 
-static bool rime_vocabulary_entry_formatter(const string& key,
-                                            const string& value,
-                                            Tsv* tsv) {
+static bool rime_vocabulary_entry_formatter(const string& /*key*/,
+                                            const string& /*value*/,
+                                            Tsv* /*tsv*/) {
   // Tsv& row(*tsv);
   // row.push_back(key);
   // row.push_back(value);
@@ -59,7 +65,7 @@ path PresetVocabulary::DictFilePath(const string& vocabulary) {
 }
 
 PresetVocabulary::PresetVocabulary(const string& vocabulary) {
-  db_.reset(new VocabularyDb(DictFilePath(vocabulary), vocabulary));
+  db_ = std::make_unique<VocabularyDb>(DictFilePath(vocabulary), vocabulary);
   if (db_ && db_->OpenReadOnly()) {
     db_->cursor = db_->QueryAll();
   }
@@ -98,7 +104,7 @@ bool PresetVocabulary::GetNextEntry(string* key, string* value) {
 }
 
 bool PresetVocabulary::IsQualifiedPhrase(const string& phrase,
-                                         const string& weight_str) {
+                                         const string& weight_str) const {
   if (max_phrase_length_ > 0) {
     size_t length = utf8::unchecked::distance(phrase.c_str(),
                                               phrase.c_str() + phrase.length());

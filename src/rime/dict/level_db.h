@@ -7,6 +7,7 @@
 #ifndef RIME_LEVEL_DB_H_
 #define RIME_LEVEL_DB_H_
 
+#include <rime/dict/cache_db.h>
 #include <rime/dict/db.h>
 
 namespace rime {
@@ -20,24 +21,25 @@ class LevelDbAccessor : public DbAccessor {
  public:
   LevelDbAccessor();
   LevelDbAccessor(LevelDbCursor* cursor, const string& prefix);
-  virtual ~LevelDbAccessor();
+  ~LevelDbAccessor() override;
 
   bool Reset() override;
   bool Jump(const string& key) override;
   bool GetNextRecord(string* key, string* value) override;
   bool exhausted() override;
+  bool failed() override;
 
  private:
   the<LevelDbCursor> cursor_;
   bool is_metadata_query_ = false;
 };
 
-class LevelDb : public Db, public Recoverable, public Transactional {
+class RIME_DLL LevelDb : public Db, public Recoverable, public Transactional {
  public:
   LevelDb(const path& file_path,
           const string& db_name,
           const string& db_type = "");
-  virtual ~LevelDb();
+  ~LevelDb() override;
 
   bool Remove() override;
   bool Open() override;
@@ -72,6 +74,9 @@ class LevelDb : public Db, public Recoverable, public Transactional {
   the<LevelDbWrapper> db_;
   string db_type_;
 };
+
+// LevelDb with an in-memory cache of its records.
+using CachedLevelDb = CacheDb<LevelDb>;
 
 }  // namespace rime
 

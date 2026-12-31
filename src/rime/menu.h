@@ -7,9 +7,9 @@
 #ifndef RIME_MENU_H_
 #define RIME_MENU_H_
 
-#include <rime_api.h>
 #include <rime/candidate.h>
 #include <rime/common.h>
+#include <rime_api.h>
 
 namespace rime {
 
@@ -42,9 +42,9 @@ class Menu {
   bool empty() const;
 
  private:
+  CandidateList candidates_;
   an<MergedTranslation> merged_;
   an<Translation> result_;
-  CandidateList candidates_;
 };
 
 }  // namespace rime

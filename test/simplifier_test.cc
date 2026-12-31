@@ -3,13 +3,16 @@
 // Distributed under the BSD License
 //
 #include <algorithm>
+#include <memory>
+
 #include <gtest/gtest.h>
+
 #include <rime/candidate.h>
 #include <rime/common.h>
-#include <rime/ticket.h>
-#include <rime/translation.h>
 #include <rime/gear/opencc.h>
 #include <rime/gear/simplifier.h>
+#include <rime/ticket.h>
+#include <rime/translation.h>
 
 using namespace rime;
 
@@ -198,7 +201,7 @@ class SimplifierConvertTest : public ::testing::Test {
     fake_ = New<FakeOpencc>();
     Ticket ticket;
     ticket.name_space = "simplifier";
-    simplifier_.reset(new Simplifier(ticket, fake_));
+    simplifier_ = std::make_unique<Simplifier>(ticket, fake_);
   }
 
   an<FakeOpencc> fake_;

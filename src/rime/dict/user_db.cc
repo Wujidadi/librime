@@ -6,12 +6,15 @@
 //
 #include <algorithm>
 #include <cstdlib>
+#include <fstream>
 #include <sstream>
+
 #include <boost/algorithm/string.hpp>
-#include <rime/service.h>
+
 #include <rime/algo/dynamics.h>
 #include <rime/dict/text_db.h>
 #include <rime/dict/user_db.h>
+#include <rime/service.h>
 
 namespace rime {
 
@@ -40,7 +43,7 @@ bool UserDbValue::Unpack(const string& value) {
       } else if (k == "d") {
         try {
           dee = (std::min)(10000.0, std::stod(v));
-        } catch (std::out_of_range) {
+        } catch (const std::out_of_range&) {
           dee = 0;
         }
       } else if (k == "t") {
@@ -68,17 +71,20 @@ string UserDb::snapshot_extension() {
 
 // key ::= code <space> <Tab> phrase
 
-static bool userdb_entry_parser(const Tsv& row, string* key, string* value) {
+static bool userdb_entry_parser(const TsvView& row,
+                                string* key,
+                                string* value) {
   if (row.size() < 2 || row[0].empty() || row[1].empty()) {
     return false;
   }
-  string code(row[0]);
-  // fix invalid keys created by a buggy version
-  if (code[code.length() - 1] != ' ')
-    code += ' ';
-  *key = code + "\t" + row[1];
+  // Fix keys written by a buggy version without the trailing space.
+  key->assign(row[0]);
+  if (key->back() != ' ')
+    key->push_back(' ');
+  key->push_back('\t');
+  key->append(row[1]);
   if (row.size() >= 3)
-    *value = row[2];
+    value->assign(row[2]);
   else
     value->clear();
   return true;
@@ -118,12 +124,25 @@ bool UserDbHelper::IsUniformFormat(const path& file_path) {
 
 bool UserDbHelper::UniformBackup(const path& snapshot_file) {
   LOG(INFO) << "backing up userdb '" << db_->name() << "' to " << snapshot_file;
-  TsvWriter writer(snapshot_file, plain_userdb_format.formatter);
-  writer.file_description = plain_userdb_format.file_description;
-  DbSource source(db_);
+  path temporary = snapshot_file;
+  temporary += ".tmp";
   try {
+    std::filesystem::remove(temporary);
+    if (std::filesystem::exists(snapshot_file)) {
+      std::ofstream(temporary.c_str()).close();
+      std::filesystem::permissions(
+          temporary, std::filesystem::status(snapshot_file).permissions());
+    }
+    TsvWriter writer(temporary, plain_userdb_format.formatter);
+    writer.file_description = plain_userdb_format.file_description;
+    DbSource source(db_);
     writer << source;
+    if (source.failed())
+      throw std::runtime_error("error reading user dictionary for backup");
+    std::filesystem::rename(temporary, snapshot_file);
   } catch (std::exception& ex) {
+    std::error_code ec;
+    std::filesystem::remove(temporary, ec);
     LOG(ERROR) << ex.what();
     return false;
   }
@@ -179,6 +198,7 @@ static TickCount get_tick_count(Db* db) {
     try {
       return std::stoul(tick);
     } catch (...) {
+      LOG(WARNING) << "invalid tick value: " << tick;
     }
   }
   return 1;
@@ -200,6 +220,7 @@ bool UserDbMerger::MetaPut(const string& key, const string& value) {
       their_tick_ = std::stoul(value);
       max_tick_ = (std::max)(our_tick_, their_tick_);
     } catch (...) {
+      LOG(WARNING) << "invalid tick value: " << value;
     }
   }
   return true;
@@ -264,7 +285,7 @@ void UserDbMerger::CloseMerge() {
 
 UserDbImporter::UserDbImporter(Db* db) : db_(db) {}
 
-bool UserDbImporter::MetaPut(const string& key, const string& value) {
+bool UserDbImporter::MetaPut(const string& /*key*/, const string& /*value*/) {
   return true;
 }
 

@@ -7,6 +7,7 @@
 // 2013-10-20 GONG Chen <chen.sst@gmail.com>
 //
 #include <gtest/gtest.h>
+
 #include <rime/candidate.h>
 #include <rime/common.h>
 #include <rime/segmentation.h>
@@ -17,8 +18,8 @@ using namespace rime;
 
 TEST(/*DISABLED_*/ TrivialTranslatorTest, Query) {
   // make sure the component has been registered
-  auto component = Translator::Require("trivial_translator");
-  ASSERT_TRUE(component != NULL);
+  auto* component = Translator::Require("trivial_translator");
+  ASSERT_TRUE(component != nullptr);
   Ticket ticket;
   the<Translator> translator(component->Create(ticket));
   // make sure the dict object has been created

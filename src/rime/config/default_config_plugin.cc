@@ -3,14 +3,15 @@
 // Distributed under the BSD License
 //
 #include <boost/algorithm/string.hpp>
+
 #include <rime/config/config_compiler_impl.h>
 #include <rime/config/config_cow_ref.h>
 #include <rime/config/plugins.h>
 
 namespace rime {
 
-bool DefaultConfigPlugin::ReviewCompileOutput(ConfigCompiler* compiler,
-                                              an<ConfigResource> resource) {
+bool DefaultConfigPlugin::ReviewCompileOutput(ConfigCompiler* /*compiler*/,
+                                              an<ConfigResource> /*resource*/) {
   return true;
 }
 

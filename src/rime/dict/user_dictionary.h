@@ -8,14 +8,16 @@
 #define RIME_USER_DICTIONARY_H_
 
 #include <time.h>
+
 #include <rime/common.h>
 #include <rime/component.h>
 #include <rime/dict/user_db.h>
 #include <rime/dict/vocabulary.h>
+#include <rime_api.h>
 
 namespace rime {
 
-class UserDictEntryIterator : public DictEntryFilterBinder {
+class RIME_DLL UserDictEntryIterator : public DictEntryFilterBinder {
  public:
   UserDictEntryIterator() = default;
 
@@ -46,7 +48,7 @@ struct SyllableGraph;
 struct DfsState;
 struct Ticket;
 
-class UserDictionary : public Class<UserDictionary, const Ticket&> {
+class RIME_DLL UserDictionary : public Class<UserDictionary, const Ticket&> {
  public:
   UserDictionary(const string& name, an<Db> db);
   virtual ~UserDictionary();
@@ -65,7 +67,7 @@ class UserDictionary : public Class<UserDictionary, const Ticket&> {
                      const string& input,
                      bool predictive,
                      size_t limit = 0,
-                     string* resume_key = NULL);
+                     string* resume_key = nullptr);
   bool UpdateEntry(const DictEntry& entry, int commits);
   bool UpdateEntry(const DictEntry& entry,
                    int commits,
@@ -76,6 +78,11 @@ class UserDictionary : public Class<UserDictionary, const Ticket&> {
   bool RevertRecentTransaction();
   bool CommitPendingTransaction();
 
+  // Re-reads what the dictionary keeps from its db, after the db was changed
+  // from outside (sync, merge, restore). The db caches its own records, so
+  // only the tick count needs reading.
+  bool Reload();
+
   const string& name() const { return name_; }
   TickCount tick() const { return tick_; }
   // 衰減後 dee 低於門檻的舊詞條在查詢時整條丟棄；0 表示不遺忘
@@ -84,17 +91,21 @@ class UserDictionary : public Class<UserDictionary, const Ticket&> {
     discard_threshold_ = threshold;
   }
 
-  RIME_DLL static an<DictEntry> CreateDictEntry(const string& key,
-                                                const string& value,
-                                                TickCount present_tick,
-                                                double credibility = 0.0,
-                                                double quality_len = 0.0,
-                                                string* full_code = nullptr,
-                                                double discard_threshold = 0.0);
+  static an<DictEntry> CreateDictEntry(const string& key,
+                                       const string& value,
+                                       TickCount present_tick,
+                                       double credibility = 0.0,
+                                       double quality_len = 0.0,
+                                       string* full_code = nullptr,
+                                       double discard_threshold = 0.0);
 
  protected:
   bool Initialize();
   bool FetchTickCount();
+  // Writes an entry and the tick count it was stamped with, together.
+  bool WriteEntry(const string& key,
+                  const UserDbValue& value,
+                  const string* old_value);
   bool TranslateCodeToString(const Code& code, string* result);
   void DfsLookup(const SyllableGraph& syll_graph,
                  size_t current_pos,
@@ -109,6 +120,8 @@ class UserDictionary : public Class<UserDictionary, const Ticket&> {
   hash_map<string, SyllableId> syllabary_;
   hash_map<SyllableId, string> rev_syllabary_;
   TickCount tick_ = 0;
+  // the transaction this dictionary opened last, and when
+  size_t transaction_id_ = 0;
   time_t transaction_time_ = 0;
   double discard_threshold_ = 0.0;
 };
@@ -116,7 +129,7 @@ class UserDictionary : public Class<UserDictionary, const Ticket&> {
 class UserDictionaryComponent : public UserDictionary::Component {
  public:
   UserDictionaryComponent();
-  UserDictionary* Create(const Ticket& ticket);
+  UserDictionary* Create(const Ticket& ticket) override;
   UserDictionary* Create(const string& dict_name, const string& db_class);
 
  private:

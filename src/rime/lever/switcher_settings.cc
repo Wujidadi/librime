@@ -5,8 +5,11 @@
 // 2012-02-18 GONG Chen <chen.sst@gmail.com>
 //
 #include <utility>
+
 #include <boost/algorithm/string.hpp>
+
 #include <filesystem>
+
 #include <rime/config.h>
 #include <rime/deployer.h>
 #include <rime/lever/switcher_settings.h>
@@ -41,7 +44,7 @@ bool SwitcherSettings::Select(Selection selection) {
   return Customize("schema_list", schema_list);
 }
 
-bool SwitcherSettings::SetHotkeys(const string& hotkeys) {
+bool SwitcherSettings::SetHotkeys(const string& /*hotkeys*/) {
   // TODO: not implemented; validation required
   return false;
 }
@@ -99,8 +102,8 @@ void SwitcherSettings::GetSelectedSchemasFromConfig() {
     LOG(WARNING) << "schema list not defined.";
     return;
   }
-  for (auto it = schema_list->begin(); it != schema_list->end(); ++it) {
-    auto item = As<ConfigMap>(*it);
+  for (auto& it : *schema_list) {
+    auto item = As<ConfigMap>(it);
     if (!item)
       continue;
     auto schema_property = item->GetValue("schema");
@@ -117,8 +120,8 @@ void SwitcherSettings::GetHotkeysFromConfig() {
     LOG(WARNING) << "hotkeys not defined.";
     return;
   }
-  for (auto it = hotkeys->begin(); it != hotkeys->end(); ++it) {
-    auto item = As<ConfigValue>(*it);
+  for (auto& it : *hotkeys) {
+    auto item = As<ConfigValue>(it);
     if (!item)
       continue;
     const string& hotkey(item->str());

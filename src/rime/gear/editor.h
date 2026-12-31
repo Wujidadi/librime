@@ -9,9 +9,9 @@
 
 #include <rime/common.h>
 #include <rime/component.h>
+#include <rime/gear/key_binding_processor.h>
 #include <rime/key_event.h>
 #include <rime/processor.h>
-#include <rime/gear/key_binding_processor.h>
 
 namespace rime {
 
@@ -19,11 +19,11 @@ class Context;
 
 class Editor : public Processor, public KeyBindingProcessor<Editor> {
  public:
-  typedef ProcessResult CharHandler(Context* ctx, int ch);
+  using CharHandler = ProcessResult(Context* ctx, int ch);
   using CharHandlerPtr = ProcessResult (Editor::*)(Context* ctx, int ch);
 
   Editor(const Ticket& ticket, bool auto_commit);
-  ProcessResult ProcessKeyEvent(const KeyEvent& key_event);
+  ProcessResult ProcessKeyEvent(const KeyEvent& key_event) override;
 
   Handler Confirm;
   Handler ToggleSelection;

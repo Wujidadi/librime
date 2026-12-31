@@ -3,6 +3,22 @@
 本檔記錄本 fork（Wujidadi/librime）相對上游 rime/librime 的所有變動，依 fork 版號分節。
 上游自身的變更見 `CHANGELOG.md`。
 
+## 1.19.1-wujidadi — 2026-12-31
+
+基於上游 master 1551bbd3（1.19.1 之後的開發版）。
+
+### 上游同步
+
+- 合入上游 master 1551bbd3（104 個 commit），含 1.18.0、1.19.0、1.19.1 三個正式版；fork 版號核心隨之改為 `1.19.1`、流水號歸零
+- 上游移除 glog 相依套件，日誌改用內建實作；userdb 改經記憶體快取層 `CachedLevelDb` 讀寫
+- fork 的刪詞傳播、`--purge`、詞條老化門檻、Shift 切換與數字鍵盤 Enter 行為維持不變
+
+### 衝突解法
+
+- `CMakeLists.txt`：採上游重整後的建置設定，保留 `rime_fork_version`，MSVC 的 `/utf-8` 維持以 `add_compile_options` 套用至全部目標（含外掛）
+- `user_dictionary.h`：上游已在 `UserDictionary` 類別上加 `RIME_DLL`，故移除 fork 加在 `CreateDictEntry` 上的 `RIME_DLL`，避免 MSVC 報 C2487；`discard_threshold` 參數保留
+- `test/user_db_test.cc`：兩邊新增的標頭引用並存
+
 ## 1.17.0-wujidadi.3 — 2026-10-29
 
 基於上游 master 56737cd2。

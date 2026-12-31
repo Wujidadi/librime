@@ -5,10 +5,11 @@
 // 2014-11-19 Chen Gong <chen.sst@gmail.com>
 //
 #include <utf8.h>
+
 #include <rime/candidate.h>
-#include <rime/translation.h>
 #include <rime/gear/single_char_filter.h>
 #include <rime/gear/translator_commons.h>
+#include <rime/translation.h>
 
 namespace rime {
 
@@ -58,7 +59,7 @@ bool SingleCharFirstTranslation::Rearrange() {
 SingleCharFilter::SingleCharFilter(const Ticket& ticket) : Filter(ticket) {}
 
 an<Translation> SingleCharFilter::Apply(an<Translation> translation,
-                                        CandidateList* candidates) {
+                                        CandidateList* /*candidates*/) {
   return New<SingleCharFirstTranslation>(translation);
 }
 

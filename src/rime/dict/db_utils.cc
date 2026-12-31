@@ -13,7 +13,8 @@ int Source::Dump(Sink* sink) {
   if (!sink)
     return 0;
   int num_entries = 0;
-  string key, value;
+  string key;
+  string value;
   while (MetaGet(&key, &value)) {
     if (sink->MetaPut(key, value))
       ++num_entries;
@@ -44,6 +45,10 @@ bool DbSource::MetaGet(string* key, string* value) {
 
 bool DbSource::Get(string* key, string* value) {
   return data_ && data_->GetNextRecord(key, value);
+}
+
+bool DbSource::failed() const {
+  return !metadata_ || metadata_->failed() || !data_ || data_->failed();
 }
 
 }  // namespace rime

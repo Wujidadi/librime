@@ -3,7 +3,7 @@
 build*/
 debug/
 dist/
-deps/
+deps/*
 plugins/*/
 !plugins/CMakeLists.txt
 !plugins/plugin.cc

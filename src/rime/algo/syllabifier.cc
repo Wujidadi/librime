@@ -8,7 +8,9 @@
 #include <algorithm>
 #include <queue>
 #include <string_view>
+
 #include <boost/range/adaptor/reversed.hpp>
+
 #include <rime/algo/syllabifier.h>
 #include <rime/dict/corrector.h>
 #include <rime/dict/prism.h>
@@ -18,8 +20,7 @@ namespace rime {
 using namespace corrector;
 
 using Vertex = pair<size_t, SpellingType>;
-using VertexQueue =
-    std::priority_queue<Vertex, vector<Vertex>, std::greater<Vertex>>;
+using VertexQueue = std::priority_queue<Vertex, vector<Vertex>, std::greater<>>;
 
 // 權重階梯：
 // 1. 全拼：用戶完整輸入了所有編碼。Penalty = 0
@@ -44,7 +45,7 @@ int Syllabifier::BuildSyllableGraph(const string& input,
     size_t current_pos = vertex.first;
 
     // record a visit to the vertex
-    if (graph->vertices.find(current_pos) == graph->vertices.end()) {
+    if (!graph->vertices.contains(current_pos)) {
       graph->vertices.insert(vertex);  // preferred spelling type comes first
     } else {
       //      graph->vertices[current_pos] =
@@ -52,8 +53,7 @@ int Syllabifier::BuildSyllableGraph(const string& input,
       continue;  // discard worse spelling types
     }
 
-    if (current_pos > farthest)
-      farthest = current_pos;
+    farthest = std::max(current_pos, farthest);
 
     // consume leading delimiters
     size_t begin_pos = current_pos;
@@ -75,7 +75,7 @@ int Syllabifier::BuildSyllableGraph(const string& input,
       syllable.reserve(limit);
       for (size_t len = 1; len <= limit; ++len) {
         // TODO: 須重構 Calculus 爲寫入時複製以避免複製子串.
-        syllable.assign(current_input.data(), len);
+        syllable.assign(current_input.substr(0, len));
         canonicalizer_->Apply(&syllable);
         // 重排打破了前綴單調性, 故不能用前綴下行搜索, 改爲每次步進精確查詢.
         int value = -1;
@@ -161,9 +161,7 @@ int Syllabifier::BuildSyllableGraph(const string& input,
         // find the best common type in a path up to the end vertex
         // eg. pinyin "shurfa" has vertex type kNormalSpelling at position 3,
         // kAbbreviation at position 4 and kAbbreviation at position 6
-        if (end_vertex_type < vertex.second) {
-          end_vertex_type = vertex.second;
-        }
+        end_vertex_type = std::max(end_vertex_type, vertex.second);
         queue.push(Vertex{end_pos, end_vertex_type});
         DLOG(INFO) << "added to syllable graph, edge: [" << current_pos << ", "
                    << end_pos << ")";
@@ -178,13 +176,13 @@ int Syllabifier::BuildSyllableGraph(const string& input,
   SpellingType last_type =
       (std::max)(graph->vertices[farthest], kFuzzySpelling);
   for (int i = farthest - 1; i >= 0; --i) {
-    if (graph->vertices.find(i) == graph->vertices.end())
+    if (!graph->vertices.contains(i))
       continue;
     // remove stale edges
     for (auto j = graph->edges[i].begin(); j != graph->edges[i].end();) {
       if (good.find(j->first) == good.end()) {
         // not connected
-        graph->edges[i].erase(j++);
+        j = graph->edges[i].erase(j);
         continue;
       }
       // remove disqualified syllables (eg. matching abbreviated spellings)
@@ -196,15 +194,14 @@ int Syllabifier::BuildSyllableGraph(const string& input,
           continue;  // Don't care correction edges
         }
         if (k->second.type > last_type) {
-          j->second.erase(k++);
+          k = j->second.erase(k);
         } else {
-          if (k->second.type < edge_type)
-            edge_type = k->second.type;
+          edge_type = std::min(k->second.type, edge_type);
           ++k;
         }
       }
       if (j->second.empty()) {
-        graph->edges[i].erase(j++);
+        j = graph->edges[i].erase(j);
       } else {
         if (edge_type < kAbbreviation)
           CheckOverlappedSpellings(graph, i, j->first);
@@ -277,7 +274,7 @@ int Syllabifier::BuildSyllableGraph(const string& input,
 void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
                                            size_t start,
                                            size_t end) {
-  if (!graph || graph->edges.find(start) == graph->edges.end())
+  if (!graph || !graph->edges.contains(start))
     return;
   // if "Z" = "YX", mark the vertex between Y and X an ambiguous syllable joint
   auto& y_end_vertices(graph->edges[start]);
@@ -287,7 +284,7 @@ void Syllabifier::CheckOverlappedSpellings(SyllableGraph* graph,
     if (joint >= end)
       break;
     // test X
-    if (graph->edges.find(joint) == graph->edges.end())
+    if (!graph->edges.contains(joint))
       continue;
     auto& x_end_vertices(graph->edges[joint]);
     for (auto& x : x_end_vertices) {

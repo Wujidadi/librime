@@ -5,12 +5,14 @@
 // 2012-11-11 GONG Chen <chen.sst@gmail.com>
 //
 #include <sstream>
+
 #include <boost/algorithm/string.hpp>
+
 #include <rime/dict/dict_settings.h>
 
 namespace rime {
 
-DictSettings::DictSettings() {}
+DictSettings::DictSettings() = default;
 
 bool DictSettings::LoadDictHeader(std::istream& stream) {
   if (!stream.good()) {

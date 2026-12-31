@@ -5,13 +5,14 @@
 // 2012-03-24 GONG Chen <chen.sst@gmail.com>
 //
 #include <iostream>
+
 #include <rime/config.h>
 #include <rime/deployer.h>
-#include <rime/service.h>
-#include <rime/setup.h>
 #include <rime/dict/level_db.h>
 #include <rime/dict/user_db.h>
 #include <rime/lever/user_dict_manager.h>
+#include <rime/service.h>
+#include <rime/setup.h>
 #include "codepage.h"
 
 using namespace rime;
@@ -21,7 +22,8 @@ int main(int argc, char* argv[]) {
   SetupLogging("rime.tools");
 
   string option;
-  string arg1, arg2;
+  string arg1;
+  string arg2;
   if (argc >= 2)
     option = argv[1];
   if (argc >= 3)

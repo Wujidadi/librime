@@ -6,17 +6,18 @@
 // 2011-11-21 GONG Chen <chen.sst@gmail.com>
 //
 #include <utf8.h>
+
 #include <rime/commit_history.h>
 #include <rime/common.h>
 #include <rime/composition.h>
 #include <rime/context.h>
 #include <rime/engine.h>
+#include <rime/gear/punctuator.h>
 #include <rime/key_event.h>
 #include <rime/key_table.h>
 #include <rime/menu.h>
 #include <rime/schema.h>
 #include <rime/translation.h>
-#include <rime/gear/punctuator.h>
 
 namespace rime {
 
@@ -48,7 +49,7 @@ void PunctConfig::LoadConfig(Engine* engine, bool load_symbols) {
   }
 }
 
-an<ConfigItem> PunctConfig::GetPunctDefinition(const string key) {
+an<ConfigItem> PunctConfig::GetPunctDefinition(const string& key) {
   an<ConfigItem> result = mapping_ ? mapping_->Get(key) : nullptr;
   return result ? result : symbols_ ? symbols_->Get(key) : nullptr;
 }
@@ -82,7 +83,7 @@ static bool is_after_number(Context* ctx) {
     return false;
   }
   const CommitRecord& cr = history.back();
-  return ends_with_digit(cr.text) & (cr.type == "thru" || cr.type == "raw");
+  return ends_with_digit(cr.text) && (cr.type == "thru" || cr.type == "raw");
 }
 
 static bool is_after_digit_separator(Context* ctx) {
@@ -244,7 +245,7 @@ PunctSegmentor::PunctSegmentor(const Ticket& ticket) : Segmentor(ticket) {
 
 bool PunctSegmentor::Proceed(Segmentation* segmentation) {
   const string& input = segmentation->input();
-  int k = segmentation->GetCurrentStartPosition();
+  size_t k = segmentation->GetCurrentStartPosition();
   if (k == input.length())
     return false;  // no chance for others too
   char ch = input[k];
@@ -360,7 +361,7 @@ an<Translation> PunctTranslator::Query(const string& input,
 }
 
 an<Translation> PunctTranslator::TranslateUniquePunct(
-    const string& key,
+    const string& /*key*/,
     const Segment& segment,
     const an<ConfigValue>& definition) {
   if (!definition)

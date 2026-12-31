@@ -8,6 +8,7 @@
 #define RIME_SPELLER_H_
 
 #include <boost/regex.hpp>
+
 #include <rime/common.h>
 #include <rime/component.h>
 #include <rime/processor.h>
@@ -21,7 +22,7 @@ class Speller : public Processor {
  public:
   Speller(const Ticket& ticket);
 
-  virtual ProcessResult ProcessKeyEvent(const KeyEvent& key_event);
+  ProcessResult ProcessKeyEvent(const KeyEvent& key_event) override;
 
  protected:
   enum AutoClearMethod {

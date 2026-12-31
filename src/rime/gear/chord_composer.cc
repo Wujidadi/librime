@@ -9,11 +9,11 @@
 #include <rime/config.h>
 #include <rime/context.h>
 #include <rime/engine.h>
-#include <rime/key_event.h>
-#include <rime/schema.h>
 #include <rime/gear/chord_composer.h>
 #include <rime/gear/key_binding_processor.h>
 #include <rime/gear/streaming_chord_processor.h>
+#include <rime/key_event.h>
+#include <rime/schema.h>
 
 namespace rime {
 
@@ -263,7 +263,7 @@ void ChordComposer::OnContextUpdate(Context* ctx) {
   }
 }
 
-void ChordComposer::OnUnhandledKey(Context* ctx, const KeyEvent& key) {
+void ChordComposer::OnUnhandledKey(Context* /*ctx*/, const KeyEvent& key) {
   // directly committed ascii should not be captured into the raw sequence
   // test case:
   // 3.14{Return} should not commit an extra sequence '14'

@@ -8,16 +8,16 @@
 #include <rime/build_config.h>
 
 #ifdef RIME_ENABLE_LOGGING
-#include <glog/logging.h>
+#include "logging.h"
 #else
 #include "no_logging.h"
 #endif  // RIME_ENABLE_LOGGING
 
-#include <rime_api.h>
 #include <rime/deployer.h>
 #include <rime/module.h>
 #include <rime/service.h>
 #include <rime/setup.h>
+#include <rime_api.h>
 
 namespace rime {
 
@@ -27,18 +27,18 @@ namespace rime {
 #include <boost/preprocessor/tuple/eat.hpp>
 #include <boost/vmd/is_empty.hpp>
 
-#define _RIME_SEQ_FOR_EACH(macro, data, seq)                   \
+#define RIME_SEQ_FOR_EACH(macro, data, seq)                    \
   BOOST_PP_IIF(BOOST_VMD_IS_EMPTY(seq), BOOST_PP_TUPLE_EAT(3), \
                BOOST_PP_SEQ_FOR_EACH)                          \
   (macro, data, seq)
 
-#define _RIME_MODULE_STR(r, data, elem) , BOOST_PP_STRINGIZE(elem)
+#define RIME_MODULE_STR(r, data, elem) , BOOST_PP_STRINGIZE(elem)
 RIME_DLL RIME_MODULE_LIST(kDefaultModules,
-                          "default" _RIME_SEQ_FOR_EACH(_RIME_MODULE_STR,
-                                                       ~,
-                                                       RIME_EXTRA_MODULES));
-#undef _RIME_MODULE_STR
-#undef _RIME_SEQ_FOR_EACH
+                          "default" RIME_SEQ_FOR_EACH(RIME_MODULE_STR,
+                                                      ~,
+                                                      RIME_EXTRA_MODULES));
+#undef RIME_MODULE_STR
+#undef RIME_SEQ_FOR_EACH
 RIME_DLL RIME_MODULE_LIST(kDeployerModules, "deployer");
 RIME_MODULE_LIST(kLegacyModules, "legacy");
 
@@ -84,34 +84,12 @@ RIME_DLL void SetupLogging(const char* app_name,
                            int min_log_level,
                            const char* log_dir) {
 #ifdef RIME_ENABLE_LOGGING
-  FLAGS_minloglevel = min_log_level;
-#ifdef RIME_ALSO_LOG_TO_STDERR
-  FLAGS_alsologtostderr = true;
-#endif  // RIME_ALSO_LOG_TO_STDERR
-  if (log_dir) {
-    if (log_dir[0] == '\0') {
-      google::LogToStderr();
-    } else {
-      FLAGS_log_dir = log_dir;
-    }
-  }
-  google::SetLogFilenameExtension(".log");
-  google::SetLogSymlink(google::GLOG_INFO, app_name);
-  google::SetLogSymlink(google::GLOG_WARNING, app_name);
-  google::SetLogSymlink(google::GLOG_ERROR, app_name);
-  // Do not allow other users to read/write log files created by current
-  // process.
-  FLAGS_logfile_mode = 0600;
-  if (google::IsGoogleLoggingInitialized()) {
-    LOG(WARNING) << "Glog is already initialized.";
-  } else {
-    google::InitGoogleLogging(app_name);
-  }
+  InitializeLogging(app_name, min_log_level, log_dir);
 #endif  // RIME_ENABLE_LOGGING
 }
 
 RIME_DLL void SetupLogging(const char* app_name) {
-  SetupLogging(app_name, 0, NULL);
+  SetupLogging(app_name, 0, nullptr);
 }
 
 }  // namespace rime

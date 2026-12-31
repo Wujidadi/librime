@@ -8,13 +8,14 @@
 #define RIME_TRANSLATOR_COMMONS_H_
 
 #include <boost/regex.hpp>
-#include <rime/common.h>
-#include <rime/config.h>
-#include <rime/candidate.h>
-#include <rime/translation.h>
+
 #include <rime/algo/algebra.h>
 #include <rime/algo/syllabifier.h>
+#include <rime/candidate.h>
+#include <rime/common.h>
+#include <rime/config.h>
 #include <rime/dict/vocabulary.h>
+#include <rime/translation.h>
 
 namespace rime {
 
@@ -40,6 +41,7 @@ class Spans {
   size_t Count() const { return vertices_.empty() ? 0 : vertices_.size() - 1; }
   size_t start() const { return vertices_.empty() ? 0 : vertices_.front(); }
   size_t end() const { return vertices_.empty() ? 0 : vertices_.back(); }
+  const vector<size_t>& vertices() const { return vertices_; }
   bool HasVertex(size_t vertex) const;
   void set_vertices(vector<size_t>&& vertices) { vertices_ = vertices; }
 
@@ -68,9 +70,9 @@ class Phrase : public Candidate {
          size_t end,
          const an<DictEntry>& entry)
       : Candidate(type, start, end), language_(language), entry_(entry) {}
-  const string& text() const { return entry_->text; }
-  string comment() const { return entry_->comment; }
-  string preedit() const { return entry_->preedit; }
+  const string& text() const override { return entry_->text; }
+  string comment() const override { return entry_->comment; }
+  string preedit() const override { return entry_->preedit; }
   void set_comment(const string& comment) { entry_->comment = comment; }
   void set_preedit(const string& preedit) { entry_->preedit = preedit; }
   void set_syllabifier(an<PhraseSyllabifier> syllabifier) {
@@ -85,14 +87,8 @@ class Phrase : public Candidate {
     return entry_->matching_code_size != 0 ? entry_->matching_code_size
                                            : entry_->code.size();
   }
-  bool is_exact_match() const {
-    return entry_->matching_code_size == 0 ||
-           entry_->matching_code_size == entry_->code.size();
-  }
-  bool is_predicitve_match() const {
-    return entry_->matching_code_size != 0 &&
-           entry_->matching_code_size < entry_->code.size();
-  }
+  bool is_exact_match() const { return entry_->IsExactMatch(); }
+  bool is_predicitve_match() const { return entry_->IsPredictiveMatch(); }
   Code matching_code() const {
     return entry_->matching_code_size == 0
                ? entry_->code
@@ -149,7 +145,7 @@ class TranslatorOptions {
   vector<string> tags() const { return tags_; }
   void set_tags(const vector<string>& tags) {
     tags_ = tags;
-    if (tags_.size() == 0) {
+    if (tags_.empty()) {
       tags_.push_back("abc");
     }
   }

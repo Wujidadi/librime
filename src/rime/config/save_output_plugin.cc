@@ -2,11 +2,11 @@
 // Copyright RIME Developers
 // Distributed under the BSD License
 //
-#include <rime/resource.h>
-#include <rime/service.h>
 #include <rime/config/config_compiler.h>
 #include <rime/config/config_types.h>
 #include <rime/config/plugins.h>
+#include <rime/resource.h>
+#include <rime/service.h>
 
 namespace rime {
 
@@ -16,14 +16,14 @@ SaveOutputPlugin::SaveOutputPlugin()
     : resource_resolver_(
           Service::instance().CreateStagingResourceResolver(kCompiledConfig)) {}
 
-SaveOutputPlugin::~SaveOutputPlugin() {}
+SaveOutputPlugin::~SaveOutputPlugin() = default;
 
-bool SaveOutputPlugin::ReviewCompileOutput(ConfigCompiler* compiler,
-                                           an<ConfigResource> resource) {
+bool SaveOutputPlugin::ReviewCompileOutput(ConfigCompiler* /*compiler*/,
+                                           an<ConfigResource> /*resource*/) {
   return true;
 }
 
-bool SaveOutputPlugin::ReviewLinkOutput(ConfigCompiler* compiler,
+bool SaveOutputPlugin::ReviewLinkOutput(ConfigCompiler* /*compiler*/,
                                         an<ConfigResource> resource) {
   auto file_path = resource_resolver_->ResolvePath(resource->resource_id);
   return resource->data->SaveToFile(file_path);

@@ -7,9 +7,9 @@
 #ifndef RIME_REVERSE_LOOKUP_FILTER_H_
 #define RIME_REVERSE_LOOKUP_FILTER_H_
 
+#include <rime/algo/algebra.h>
 #include <rime/common.h>
 #include <rime/filter.h>
-#include <rime/algo/algebra.h>
 #include <rime/gear/filter_commons.h>
 
 namespace rime {
@@ -20,10 +20,12 @@ class ReverseLookupFilter : public Filter, TagMatching {
  public:
   explicit ReverseLookupFilter(const Ticket& ticket);
 
-  virtual an<Translation> Apply(an<Translation> translation,
-                                CandidateList* candidates);
+  an<Translation> Apply(an<Translation> translation,
+                        CandidateList* candidates) override;
 
-  virtual bool AppliesToSegment(Segment* segment) { return TagsMatch(segment); }
+  bool AppliesToSegment(Segment* segment) override {
+    return TagsMatch(segment);
+  }
 
   void Process(const an<Candidate>& cand);
 

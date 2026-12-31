@@ -9,6 +9,8 @@
 #define RIME_REVERSE_LOOKUP_DICTIONARY_H_
 
 #include <stdint.h>
+#include <string_view>
+
 #include <rime/common.h>
 #include <rime/component.h>
 #include <rime/dict/db_pool.h>
@@ -39,20 +41,27 @@ class DictSettings;
 
 class ReverseDb : public MappedFile {
  public:
-  explicit ReverseDb(const path& file_path);
+  RIME_DLL explicit ReverseDb(const path& file_path);
 
-  bool Load();
-  bool Lookup(const string& text, string* result);
+  RIME_DLL bool Load();
+  RIME_DLL bool Lookup(const string& text, string* result);
 
-  bool Build(DictSettings* settings,
-             const Syllabary& syllabary,
-             const Vocabulary& vocabulary,
-             const ReverseLookupTable& stems,
-             uint32_t dict_file_checksum);
-  bool Save();
+  // Builds the reverse lookup table from the single-syllable entries of the
+  // vocabulary. The vocabulary is not consumed, so the caller may keep it for
+  // the table build.
+  RIME_DLL bool Build(DictSettings* settings,
+                      const Syllabary& syllabary,
+                      const Vocabulary& vocabulary,
+                      const ReverseLookupTable& stems,
+                      uint32_t dict_file_checksum);
+  RIME_DLL bool Save();
 
   uint32_t dict_file_checksum() const;
   reverse::Metadata* metadata() const { return metadata_; }
+  bool IsStringTableAligned() const {
+    return !metadata_ || (StringTable::IsAligned(metadata_->key_trie.get()) &&
+                          StringTable::IsAligned(metadata_->value_trie.get()));
+  }
 
  private:
   reverse::Metadata* metadata_ = nullptr;
@@ -80,7 +89,7 @@ class ReverseLookupDictionaryComponent
       protected DbPool<ReverseDb> {
  public:
   ReverseLookupDictionaryComponent();
-  ReverseLookupDictionary* Create(const Ticket& ticket);
+  ReverseLookupDictionary* Create(const Ticket& ticket) override;
   ReverseLookupDictionary* Create(const string& dict_name);
 };
 

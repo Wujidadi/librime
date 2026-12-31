@@ -5,15 +5,16 @@
 // 2013-05-26 GONG Chen <chen.sst@gmail.com>
 //
 #include <boost/algorithm/string.hpp>
+
 #include <rime/candidate.h>
 #include <rime/common.h>
 #include <rime/config.h>
 #include <rime/context.h>
+#include <rime/gear/switch_translator.h>
 #include <rime/schema.h>
 #include <rime/switcher.h>
 #include <rime/switches.h>
 #include <rime/translation.h>
-#include <rime/gear/switch_translator.h>
 
 static const char* kRightArrow = "\xe2\x86\x92 ";
 // static const char* kRadioSelected = " \xe2\x97\x89";  // U+25C9 FISHEYE
@@ -122,10 +123,10 @@ void RadioGroup::SelectOption(RadioOption* option) {
   if (!option)
     return;
   Config* user_config = switcher_->user_config();
-  for (auto it = options_.begin(); it != options_.end(); ++it) {
-    bool selected = (*it == option);
-    (*it)->UpdateState(selected);
-    const string& option_name((*it)->keyword());
+  for (auto& it : options_) {
+    bool selected = (it == option);
+    it->UpdateState(selected);
+    const string& option_name(it->keyword());
     if (context_->get_option(option_name) != selected) {
       context_->set_option(option_name, selected);
       if (user_config && switcher_->IsAutoSave(option_name)) {
@@ -137,10 +138,10 @@ void RadioGroup::SelectOption(RadioOption* option) {
 
 RadioOption* RadioGroup::GetSelectedOption() const {
   if (options_.empty())
-    return NULL;
-  for (auto it = options_.begin(); it != options_.end(); ++it) {
-    if (context_->get_option((*it)->keyword()))
-      return *it;
+    return nullptr;
+  for (auto* option : options_) {
+    if (context_->get_option(option->keyword()))
+      return option;
   }
   return options_[0];
 }
@@ -263,9 +264,9 @@ void SwitchTranslation::LoadSwitches(Switcher* switcher) {
 
 SwitchTranslator::SwitchTranslator(const Ticket& ticket) : Translator(ticket) {}
 
-an<Translation> SwitchTranslator::Query(const string& input,
-                                        const Segment& segment) {
-  auto switcher = dynamic_cast<Switcher*>(engine_);
+an<Translation> SwitchTranslator::Query(const string& /*input*/,
+                                        const Segment& /*segment*/) {
+  auto* switcher = dynamic_cast<Switcher*>(engine_);
   if (!switcher) {
     return nullptr;
   }

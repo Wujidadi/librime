@@ -7,8 +7,8 @@
 #ifndef RIME_SWITCHER_SETTINGS_H_
 #define RIME_SWITCHER_SETTINGS_H_
 
-#include "custom_settings.h"
 #include <rime/common.h>
+#include "custom_settings.h"
 
 namespace rime {
 
@@ -28,7 +28,7 @@ class SwitcherSettings : public CustomSettings {
   using Selection = vector<string>;
 
   explicit SwitcherSettings(Deployer* deployer);
-  bool Load();
+  bool Load() override;
   bool Select(Selection selection);
   bool SetHotkeys(const string& hotkeys);
 

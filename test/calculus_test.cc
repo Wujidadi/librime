@@ -3,9 +3,11 @@
 // Distributed under the BSD License
 //
 #include <cmath>
+
 #include <gtest/gtest.h>
-#include <rime/common.h>
+
 #include <rime/algo/calculus.h>
+#include <rime/common.h>
 
 // Combo Pinyin 3.0 key order
 static const char* kComboPinyinKeyOrder = "SCZHLFGDBKTPIUÜANREO";
@@ -213,6 +215,8 @@ TEST(RimeCalculusTest, ReorderParseValidation) {
   EXPECT_EQ(calc.Parse("reorder "), nullptr);
 
   // 合法參數
-  EXPECT_NE(calc.Parse("reorder zyx"), nullptr);
-  EXPECT_NE(calc.Parse("reorder zyx dedup"), nullptr);
+  the<Calculation> reorder(calc.Parse("reorder zyx"));
+  EXPECT_NE(reorder, nullptr);
+  the<Calculation> reorder_dedup(calc.Parse("reorder zyx dedup"));
+  EXPECT_NE(reorder_dedup, nullptr);
 }

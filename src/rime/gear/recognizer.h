@@ -8,6 +8,7 @@
 #define RIME_RECOGNIZER_H_
 
 #include <boost/regex.hpp>
+
 #include <rime/common.h>
 #include <rime/processor.h>
 
@@ -38,7 +39,7 @@ class Recognizer : public Processor {
  public:
   Recognizer(const Ticket& ticket);
 
-  virtual ProcessResult ProcessKeyEvent(const KeyEvent& key_event);
+  ProcessResult ProcessKeyEvent(const KeyEvent& key_event) override;
 
  protected:
   RecognizerPatterns patterns_;

@@ -6,6 +6,7 @@
 #define RIME_CONFIG_COMPILER_IMPL_H_
 
 #include <ostream>
+
 #include <rime/common.h>
 #include <rime/config/config_compiler.h>
 #include <rime/config/config_types.h>
@@ -20,6 +21,8 @@ enum DependencyPriority {
 
 struct Dependency {
   an<ConfigItemRef> target;
+
+  virtual ~Dependency() = default;
 
   virtual DependencyPriority priority() const = 0;
   bool blocking() const { return priority() > kPendingChild; }

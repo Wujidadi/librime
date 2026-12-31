@@ -7,8 +7,9 @@
 #ifndef RIME_DICT_COMPILER_H_
 #define RIME_DICT_COMPILER_H_
 
-#include <rime_api.h>
 #include <rime/common.h>
+#include <rime/dict/vocabulary.h>
+#include <rime_api.h>
 
 namespace rime {
 
@@ -19,7 +20,6 @@ class ReverseDb;
 class DictSettings;
 class EditDistanceCorrector;
 class EntryCollector;
-class Vocabulary;
 class ResourceResolver;
 
 class DictCompiler {
@@ -45,10 +45,12 @@ class DictCompiler {
                   uint32_t dict_file_checksum);
   bool BuildPrism(const path& schema_file,
                   uint32_t dict_file_checksum,
-                  uint32_t schema_file_checksum);
+                  uint32_t schema_file_checksum,
+                  const Syllabary& syllabary);
   bool BuildReverseDb(DictSettings* settings,
-                      const EntryCollector& collector,
+                      const Syllabary& syllabary,
                       const Vocabulary& vocabulary,
+                      const ReverseLookupTable& stems,
                       uint32_t dict_file_checksum);
 
   const string& dict_name_;

@@ -9,8 +9,12 @@
 #define RIME_SYLLABIFIER_H_
 
 #include <stdint.h>
-#include <rime_api.h>
+
+#include <boost/container/flat_map.hpp>
+#include <boost/container/small_vector.hpp>
+
 #include <rime/common.h>
+#include <rime_api.h>
 #include "spelling.h"
 
 namespace rime {
@@ -21,6 +25,9 @@ class Projection;
 
 using SyllableId = int32_t;
 
+using boost::container::flat_map;
+using boost::container::small_vector;
+
 struct EdgeProperties : SpellingProperties {
   EdgeProperties(SpellingProperties sup) : SpellingProperties(sup) {};
   EdgeProperties() = default;
@@ -28,14 +35,20 @@ struct EdgeProperties : SpellingProperties {
   set<size_t> ambiguous_source_positions;
 };
 
+// Keep the large syllable-id map tree-backed: schema like T9 pinyin edges can
+// contain thousands of syllables, where sorted-vector insertion becomes
+// quadratic.
 using SpellingMap = map<SyllableId, EdgeProperties>;
-using VertexMap = map<size_t, SpellingType>;
-using EndVertexMap = map<size_t, SpellingMap>;
-using EdgeMap = map<size_t, EndVertexMap>;
+using VertexMap = flat_map<size_t, SpellingType>;
+using EndVertexMap = flat_map<size_t, SpellingMap>;
+using EdgeMap = flat_map<size_t, EndVertexMap>;
 
-using SpellingPropertiesList = vector<const EdgeProperties*>;
-using SpellingIndex = map<SyllableId, SpellingPropertiesList>;
-using SpellingIndices = map<size_t, SpellingIndex>;
+// Pointers into the edge properties stored above, filled by Transpose() once
+// the edges are complete. Later edge mutation, or a copy of the graph, leaves
+// them pointing elsewhere.
+using SpellingPropertiesList = small_vector<const EdgeProperties*, 2>;
+using SpellingIndex = flat_map<SyllableId, SpellingPropertiesList>;
+using SpellingIndices = flat_map<size_t, SpellingIndex>;
 
 struct SyllableGraph {
   size_t input_length = 0;

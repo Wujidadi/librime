@@ -8,10 +8,11 @@
 #define RIME_MODULE_H_
 
 #include <unordered_set>
+
 #include <rime/common.h>
 
 struct rime_module_t;
-typedef struct rime_module_t RimeModule;
+using RimeModule = rime_module_t;
 
 namespace rime {
 

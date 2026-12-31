@@ -7,12 +7,12 @@
 #ifndef RIME_CHORD_COMPOSER_H_
 #define RIME_CHORD_COMPOSER_H_
 
+#include <rime/algo/algebra.h>
 #include <rime/common.h>
 #include <rime/component.h>
+#include <rime/gear/key_binding_processor.h>
 #include <rime/key_event.h>
 #include <rime/processor.h>
-#include <rime/algo/algebra.h>
-#include <rime/gear/key_binding_processor.h>
 
 namespace rime {
 
@@ -42,9 +42,9 @@ class ChordComposer : public Processor,
                       public KeyBindingProcessor<ChordComposer> {
  public:
   ChordComposer(const Ticket& ticket);
-  ~ChordComposer();
+  ~ChordComposer() override;
 
-  virtual ProcessResult ProcessKeyEvent(const KeyEvent& key_event);
+  ProcessResult ProcessKeyEvent(const KeyEvent& key_event) override;
 
   Handler CommitRawInput;
 
@@ -84,7 +84,7 @@ class ChordComposer : public Processor,
 class ChordComposerComponent : public Processor::Component {
  public:
   using ChordComposerLegacy = ChordComposer;
-  ChordComposerComponent() {}
+  ChordComposerComponent() = default;
   Processor* Create(const Ticket& ticket) override;
 };
 

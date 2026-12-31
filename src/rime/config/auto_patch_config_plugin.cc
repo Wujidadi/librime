@@ -3,6 +3,7 @@
 // Distributed under the BSD License
 //
 #include <boost/algorithm/string.hpp>
+
 #include <rime/config/config_compiler_impl.h>
 #include <rime/config/plugins.h>
 
@@ -35,8 +36,8 @@ bool AutoPatchConfigPlugin::ReviewCompileOutput(ConfigCompiler* compiler,
   return true;
 }
 
-bool AutoPatchConfigPlugin::ReviewLinkOutput(ConfigCompiler* compiler,
-                                             an<ConfigResource> resource) {
+bool AutoPatchConfigPlugin::ReviewLinkOutput(ConfigCompiler* /*compiler*/,
+                                             an<ConfigResource> /*resource*/) {
   return true;
 }
 

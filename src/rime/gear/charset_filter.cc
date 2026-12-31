@@ -4,13 +4,15 @@
 //
 // 2014-03-31 Chongyu Zhu <i@lembacon.com>
 //
-#include <stdint.h>  // for uint32_t
+#include <cstdint>  // for uint32_t
+
 #include <utf8.h>
+
 #include <rime/candidate.h>
 #include <rime/common.h>
 #include <rime/context.h>
-#include <rime/engine.h>
 #include <rime/dict/vocabulary.h>
+#include <rime/engine.h>
 #include <rime/gear/charset_filter.h>
 
 namespace rime {
@@ -99,7 +101,7 @@ CharsetFilter::CharsetFilter(const Ticket& ticket)
     : Filter(ticket), TagMatching(ticket) {}
 
 an<Translation> CharsetFilter::Apply(an<Translation> translation,
-                                     CandidateList* candidates) {
+                                     CandidateList* /*candidates*/) {
   bool default_ns = name_space_.empty() || name_space_ == "filter";
   if (default_ns && !engine_->context()->get_option("extended_charset")) {
     return New<CharsetFilterTranslation>(translation);

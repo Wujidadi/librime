@@ -6,8 +6,8 @@
 //
 #include <rime/candidate.h>
 #include <rime/common.h>
-#include <rime/translation.h>
 #include <rime/gear/uniquifier.h>
+#include <rime/translation.h>
 
 namespace rime {
 
@@ -17,7 +17,7 @@ class UniquifiedTranslation : public CacheTranslation {
       : CacheTranslation(translation), candidates_(candidates) {
     Uniquify();
   }
-  virtual bool Next();
+  bool Next() override;
 
  protected:
   bool Uniquify();

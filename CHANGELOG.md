@@ -1,3 +1,228 @@
+<a name="1.19.1"></a>
+## 1.19.1 (2026-12-30)
+
+### Bug 修復 | Bug Fixes
+- make Code::kIndexCodeMaxLength constexpr (#1323) (b15f013)
+- guard the config cache with a mutex (f79a312)
+- key bindings are not processed (39c2caa)
+- uninitialized 'entries merged' (6a6ec9b)
+- prevent use-after-free when components reinitialize in ProcessKey (3cdb565)
+
+### 構建 | Build
+- merge release-ci into commit-ci to deduplicate (1a8372c)
+- post cliff generated changelog (df62c93)
+- drop the macos-26-intel build (9bc04f6)
+- skip clang-tidy in make lint / make apply (358196b)
+- install only clang-format and skip clang-tidy (74078fd)
+- do not install build dependencies (6ad1df9)
+- add asan and tsan builds (d729270)
+
+### 測試 | Testing
+- free the calculations parsed in ReorderParseValidation (f409ff4)
+- add deployer tests (905b973)
+
+**Full Changelog**: https://github.com/rime/librime/compare/1.19.0...1.19.1
+
+<a name="1.19.0"></a>
+## 1.19.0 (2026-12-19)
+
+### Bug 修復 | Bug Fixes
+- add no_logging build target (1e3ac19)
+- align MARISA images to 8 bytes (668b2df)
+- store customize_bool values as booleans (51d3ca8)
+- keep syllabary intact when packing is skipped (10449ba)
+- forward-declare Ticket and Segment in memory.h (ee1e17d)
+- table_translator sort candidate list merged by prism mapping (#1296) (0583da3)
+- write stderr through the Win32 handle on Windows (4e1f191)
+- link liblog for logging on Android (83cb941)
+- send only the message text to logcat on Android (fa51c1f)
+- report flush failures instead of swallowing them (f28b623)
+- potential race condition (6149619)
+- keep learning ticks and undo consistent across sessions (7dc0efb)
+- make headers self-contained and document include order (c11a4bc)
+- ODR violation due to RimeRegisterModule (940d92c)
+- high latency due to load failure (#1316) (64c3d4f)
+
+### 主要功能更新 | Major Updates
+- skip learning when private_mode is on (d5fbb87)
+- replace spdlog with a built-in log facade (0000e22)
+- add CacheDb<>, a storage-level cache of db records (96c8b3b)
+- add Spans::vertices() (12a8cdf)
+- add rime_bench runtime benchmark (0825706)
+
+### 性能優化 | Performance
+- accept string_view in dictionary lookups (a814a3f)
+- cut string allocations in deployment and typing (c9300d8)
+- rewrite script encoder around reusable buffers (d029b7f)
+- cache user dbs in memory with CachedLevelDb (9deaec2)
+- unify table builds on one compact vocabulary (d672cac)
+- build the syllable graph from flat containers (36929e4)
+- keep table query state inline (e53a768)
+
+### 構建 | Build
+- rename target no-logging (3220db8)
+- modernize top-level CMake configuration (07c4307)
+- add imported targets to find modules (fa8cb1f)
+- simplify library source discovery and target rules (3dd7e76)
+- modernize tools, tests and sample build rules (d5fb48f)
+- raise minimum Boost to 1.83 (ecc42fd)
+- add clang-tidy config and make targets (a5c34b9)
+- gate pull requests on clang-format and clang-tidy (752025e)
+- mark bundled include dir as system headers (c53df3e)
+
+### 樣式 | Style
+- group includes by category with blank-line separators (07c5f3f)
+- enable clang-format include sorting (5ab2f23)
+
+### 測試 | Testing
+- fix a spurious error when ALSO_LOG_TO_STDERR (aa27c09)
+
+### 重構 | Refactor
+- create log files lazily (01cb96f)
+- add time to log file names (492eec0)
+- apply clang-tidy fixes in core sources (d0965da)
+- apply clang-tidy fixes in dictionary sources (0dfc90d)
+- apply clang-tidy fixes in gear sources (3f38ee3)
+- apply clang-tidy fixes in tests, tools and samples (9f5229f)
+- remove all NOLINT suppressions (dabb903)
+- restore unused parameter names as inline comments (8f7c945)
+- remove redundant casts on fs::remove (a84e5ac)
+- avoid substring temporaries (3a0f903)
+- address log facade review comments (3c1fe5a)
+- CompactVocabulary 繼任 Vocabulary 類型 (bffbe70)
+
+### 雜項 | Miscellaneous
+- DLL export ReverseDb members for testing (66a98ce)
+- ignore clang-tidy build directory (5da01a3)
+- remove clang-tidy-lint from CI (7c4a6c8)
+- 清理老舊代碼 (c5da10e)
+- 清理老舊代碼 (8b45ab2)
+- clang tidy fix (51290d6)
+
+**Full Changelog**: https://github.com/rime/librime/compare/1.18.0...1.19.0
+
+<a name="1.18.0"></a>
+## 1.18.0 (2026-11-25)
+
+### Bug 修復 | Bug Fixes
+- avoid a `-j` parse error (9e65e1f)
+- keep unweighted custom_phrase table entries (8dc9035)
+- Incorrect condition for checking the namespace (13faefe)
+- fixed-size buffer bug in xlit rule (e00da75)
+- delete previous nightly release (e5e31c0)
+- move download artifact action after checkout action (257209e)
+- exclude local plugin checkouts from Docker context (f55f262)
+- pin Debian slim image to 12.15 (8d8276f)
+- restore period after paging (1809d07)
+- chord with >1 dual role keys (14f14cb)
+- honor translator delimiters when syllabifying (#1234) (1c4e2ea)
+- remove use of LINUX to be compatible with CMake 3.12 (closes #1225) (f06d447)
+- declare opaque handles as incomplete structs (#1235) (acb9793)
+- fix dual-role key timing (8078e69)
+- denormal dee values in user_db cause useless warnings (#1215) (8bf987a)
+- test linking error (d2ec5c1)
+- no "thru" commit history for synthetic keys (d0df06c)
+- enforce double-tap swallow to eliminate ghost spaces (0652fc9)
+- enable arm64 clang job on ubuntu (56737cd)
+- script lookup returns empty iters (0e8ee40)
+- installation update handle node type errors (#1264) (2bae6b5)
+- add missing virtual destructor (40d51ac)
+- try to recover corrupted user db on open failure (#1260) (bb56876)
+- recursively unpack Shadow (#1276) (e952797)
+- resolve sign comparison warnings (227c91c)
+- address assorted compiler warnings (d5b0c07)
+- mark third-party headers as system includes (6d0dd26)
+- guard Windows console fields with _WIN32 (66cdbbb)
+
+### 主要功能更新 | Major Updates
+- support indexed list insertion (#1081) (d71168e)
+- Ignore userdb entries whose dee is very small (de21e7d)
+- add CandidatePreview API for inline preedit (4cacd15)
+- expose RimeCandidatePreview to C frontends (4901c8a)
+- reorder rule with dedup (f382675)
+- add metadata max_key_length (89b2fbd)
+- canonicalize input (4c942d5)
+- canonicalize rules (3cbe4af)
+- add streaming_chord_processor (74a7467)
+- normalize chord on release (74db0d1)
+- factory dispatch (b2a5c5e)
+- commit_raw_input (74bd5dc)
+- dual role keys (899089a)
+- delimiter after open chords (3381859)
+- chord with action suffix (662761f)
+- add component creation timing stats (#1216) (b55e9db)
+- unify boost setup for Linux (#1240) (45b77d7)
+- enable components based on runtime conditions (#1249) (0e6b309)
+- add interactive completions and status header (#1279) (7fabae4)
+
+### 性能優化 | Performance
+- reduce temporary key copies during search (1d0df6e)
+- GetValue accepts string_view (7beb718)
+- compile independent dictionaries in parallel when ENABLE_THREADING is ON (#1203) (e930f57)
+- in-memory sorted cache for user dictionary queries (#1196) (9777cb2)
+- reduce memory usage during compilation (0ed3f95)
+- make DictEntryIterator iteration O(log n) per entry (#1268) (a104ec6)
+- speed up dictionary compilation and reduce memory usage (#1272) (c95c0d2)
+- reduce work in sentence search (210073d)
+- reduce deployment memory usage (#1274) (f70ae3c)
+- more readable dedup algorithm (ada86ea)
+
+### 文檔 | Documentation
+- doc/streaming_chord.md (35efdab)
+- chording architecture & configuration (ef1a16a)
+- illustrate architecture, timing, and DAG pipeline (945978d)
+- fix typos, wording and alignment (4d4d00a)
+- update heading style (c1304dc)
+- demo canonicalize rules (0a0a1ae)
+- update dual role space illustration (388911c)
+- list rime.vim frontend (#1245) (1b3417d)
+- add Songyan frontends for Android and iOS [skip ci] (2beec7d)
+
+### 構建 | Build
+- generate plugin module references for static linking (cbf363b)
+- remove unused FindIconv.cmake and ${ICONV_LIBRARIES} reference (1d42b00)
+- upgrade OpenCC to ver.1.4.0 (b53c1ae)
+- update OpenCC submodule to pick up Windows MSVC build fix (20fa137)
+- update to clang-format 23 (a96a932)
+- upgrade github action to fix node20 deprecation (35f23e9)
+- use macos-26 runner image (e3267cf)
+- switch to forked msvc (6514962)
+- replace obsoleted release action (4e6f839)
+- add ubuntu arm runner (#1242) (7bc3fb0)
+- add Windows 11 Arm64 build (8746721)
+- add common compile option (6b80eb2)
+- don't propagate leveldb's -Werror to consumers (dd70541)
+- add pinned spdlog (e548b08)
+- remove glog and update tooling (023f787)
+- require CMake 3.25 (73accc8)
+- define _CRT_SECURE_NO_WARNINGS for Windows compilers (9cc0bc7)
+- use VS-bundled LLVM for clang builds (27b9ee2)
+
+### 測試 | Testing
+- 新增 `rime::Opencc` 與 `Simplifier::Convert()` 的測試 (#1191) (d4c324c)
+- drop TableTranslator from custom_phrase tests (417db23)
+- improve stability of chord timeout test (5027997)
+
+### 重構 | Refactor
+- extract rime::Opencc into opencc.h / opencc.cc (8c5094f)
+- support c++20 (7cb3e50)
+- centralize boost version for CI builds (#1241) (5c932b6)
+- replace glog with spdlog facade (6e23ed2)
+
+### 雜項 | Miscellaneous
+- upgrade opencc to 1.4.2 (2479df5)
+- upgrade Docker build to Debian 13 (67d8ada)
+- retain Debian 12 build baseline (11f285f)
+- fix tests on windows (82bb921)
+- update PR and issue templates (#1238) (ccaeb7d)
+- upgrade googletest to v1.18.0 (#1252) (c302277)
+- upgrade yaml-cpp to 0.9.0 (ccbe6f1)
+- upgrade leveldb to latest commit (9527d75)
+- pacify compiler warnings (#1278) (02f61a4)
+- mute compiler warnings (f71eac9)
+
+**Full Changelog**: https://github.com/rime/librime/compare/1.17.0...1.18.0
+
 <a name="1.17.0"></a>
 ## 1.17.0 (2026-06-05)
 
@@ -14,7 +239,7 @@
 - make multiple sentences (d32cd32)
 - allow multiple sentence candidates (9422ca7)
 
-**Full Changelog**: https://github.com/rime/squirrel/compare/1.16.1...1.17.0
+**Full Changelog**: https://github.com/rime/librime/compare/1.16.1...1.17.0
 
 <a name="1.16.1"></a>
 ## 1.16.1 (2026-01-20)
@@ -30,7 +255,7 @@
 - include <algorithm> for std::{max,min} (793b6a0)
 - clangd lsp integration (#1125) (caa2233)
 
-**Full Changelog**: https://github.com/rime/squirrel/compare/1.16.0...1.16.1
+**Full Changelog**: https://github.com/rime/librime/compare/1.16.0...1.16.1
 
 <a name="1.16.0"></a>
 # [1.16.0](https://github.com/rime/librime/compare/1.15.0...1.16.0) (2026-01-06)
