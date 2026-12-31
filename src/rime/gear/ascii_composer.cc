@@ -449,7 +449,8 @@ void AsciiComposer::SwitchAsciiMode(bool ascii_mode,
 
   switch (style) {
     case kAsciiModeSwitchInline:
-      // 右 Shift 確認後退格重開的中文段仍處於西文模式：視同中文輸入中，直接進入臨時西文
+      // 右 Shift 確認後退格重開的中文段仍處於西文模式：
+      // 視同中文輸入中，直接進入臨時西文
       if (!ascii_mode && cached_input_.empty() && raw_keys_.empty() &&
           HasReopenedSegment(ctx)) {
         TransitInlineAscii(ctx, true);
