@@ -13,6 +13,11 @@
 - 上游移除 glog 相依套件，日誌改用內建實作；userdb 改經記憶體快取層 `CachedLevelDb` 讀寫
 - fork 的刪詞傳播、`--purge`、詞條老化門檻、Shift 切換與數字鍵盤 Enter 行為維持不變
 
+### 行為變更（數字後的冒號）
+
+- `punctuator/digit_separators` 的預設值自上游的 `.:` 改為 `.`：數字後第一次按冒號不再轉為半形，直接依方案的標點定義輸出；數字後的句點維持半形
+- 方案設定 `punctuator/digit_separators: ".:"` 即恢復上游行為，不必重編
+
 ### 衝突解法
 
 - `CMakeLists.txt`：採上游重整後的建置設定，保留 `rime_fork_version`，MSVC 的 `/utf-8` 維持以 `add_compile_options` 套用至全部目標（含外掛）
